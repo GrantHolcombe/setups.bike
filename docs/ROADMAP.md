@@ -394,9 +394,15 @@ subscriber gets a discount, and the partner gets a finder's fee on what that sub
 
 ## Phase 4: App stores (later, when Pro has a few paying users)
 
-- Wrap the same React code with **Capacitor** for iOS and Android. iOS builds on your Mac.
-- Accounts: Apple Developer is $99/year, Google Play $25 once. New personal Google Play
-  accounts must run a closed test with 12 testers for 14 days before going public.
+**Order (decided 2026-12-03): Google Play first, then iOS**, because Play has less friction.
+Two board cards: "App stores 1: Google Play" and "App stores 2: Apple App Store".
+
+- Wrap the same React code with **Capacitor** for Android and iOS (or a Trusted Web Activity
+  for Android only). iOS needs a Mac or a cloud Mac build.
+- Accounts: Apple Developer is $99/year, Google Play $25 once per developer account (any
+  number of apps; PumpMap can share it). New personal Google Play accounts must run a closed
+  test with at least 12 opted-in testers for 14 days, for each new app, before going public;
+  aim for about 15 testers. An organization account (needs a D-U-N-S number) skips that test.
 - **Sign in with Apple** will be needed alongside Google sign-in for the iOS app.
 - **Payments inside the apps:** Apple and Google expect digital upgrades bought inside their
   apps to use their own in-app purchases (about 15% fee at your size). The rules on linking
