@@ -100,6 +100,19 @@ Rules:
       Edit `legal/site.config.json` (support email, prices, refund window and so on) or
       `legal/templates/`; the build regenerates the pages. Worth a review by someone qualified
       before taking real money.
+- [x] **Automatic renewal (California)**, 2026-12-08, matching PumpMap: the Go Pro dialog sets
+      the terms apart right above the plan buttons (renews every year at $24 or every month at
+      $2.99 until you cancel, no minimum term, cancel from Manage Subscription), cancelling is
+      online (Stripe's portal), and `stripeWebhook` sends each new subscriber one welcome email
+      with the same terms, their price and next renewal date.
+- [x] **Stripe settings, live Setups.bike account**, set 2026-12-08: upcoming-renewal emails on
+      with the renewal event 30 days ahead (California wants 15–45 days' notice before a yearly
+      renewal; Stripe notes 30 days can skip some monthly reminders, which the law doesn't
+      require); expiring-card and failed-card-payment emails on; card updates go to the
+      Stripe-hosted page (moved off the legacy "mix of both" links, which Stripe can't undo);
+      the manage-subscription link goes to the Stripe customer portal; receipts on for
+      successful payments and refunds (Business > Customer emails).
+- [ ] Optional: Checkout's terms-of-service checkbox (`consent_collection`).
 
 **Keeping the public repo safe** (the repo stays public as a portfolio piece; Pro is enforced
 by the Lambdas, so readable code doesn't open a way around it):

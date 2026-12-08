@@ -8,6 +8,13 @@
 //     so a repeated delivery is ignored and a failed one is retried by Stripe.
 //   - The subscription is always re-read from Stripe instead of trusting the event's copy,
 //     so events arriving out of order can't leave a stale plan behind.
+//
+// A new subscriber (checkout.session.completed that turns Pro on) also gets one welcome email
+// through Resend with the plan, price, renewal interval, next renewal date and how to cancel
+// (California's automatic renewal law asks for an acknowledgment the buyer can keep). It's sent
+// after COMMIT; a failure is logged and never fails the webhook, since a retry would be a
+// duplicate anyway. Env: RESEND_API_KEY (without it the email is skipped), optional
+// BILLING_EMAIL_FROM.
 const { Client } = require("pg");
 const Stripe = require("stripe");
 
@@ -104,43 +111,97 @@ const subscriptionIdFrom = (event) => {
   return null;
 };
 
+const BILLING_FROM = process.env.BILLING_EMAIL_FROM || "Setups.Bike <billing@mail.setups.bike>";
+const SITE = "https://setups.bike";
+const SUPPORT = "support@setups.bike";
+
+// $24, $2.99, or 24.00 CAD for anything but US dollars.
+const money = (cents, currency = "usd") => {
+  if (currency.toLowerCase() !== "usd") return `${(cents / 100).toFixed(2)} ${currency.toUpperCase()}`;
+  return cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`;
+};
+
+// The acknowledgment after someone subscribes. Plain text, so Resend's click tracking (on for
+// mail.setups.bike) leaves the links alone. The amount is Stripe's, so it's what will be charged.
+function proWelcomeEmail({ email, firstName, interval, cents, currency, renewsAt }) {
+  const period = interval === "year" ? "year" : "month";
+  const charge = Number.isInteger(cents) ? ` at ${money(cents, currency || "usd")}` : "";
+  const renew = renewsAt
+    ? ` Your next renewal is on ${renewsAt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" })}.`
+    : "";
+  return {
+    from: BILLING_FROM,
+    to: [email],
+    subject: "You're on Setups.Bike Pro",
+    text:
+      `${firstName ? `Hi ${firstName},\n\n` : ""}` +
+      "Thanks for going Pro. Unlimited bikes, multiple saved setups, ride notes and sharing are on now.\n\n" +
+      `Your plan: Setups.Bike Pro, billed every ${period}. It renews automatically every ${period}${charge} ` +
+      `until you cancel. There's no minimum term.${renew}\n\n` +
+      "To cancel: in Setups.Bike, open the menu and choose Manage Subscription, then cancel there. " +
+      "You keep Pro until the end of the period you've paid for, and you won't be charged again.\n\n" +
+      `Terms: ${SITE}/terms.html\n` +
+      `Refunds and cancellation: ${SITE}/refunds.html\n` +
+      "Receipts for each payment come from Stripe.\n\n" +
+      `Questions? Write to ${SUPPORT}.\n`
+  };
+}
+
+async function sendProWelcome(details) {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return "skipped (no RESEND_API_KEY)";
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+      "User-Agent": "setups-bike/1.0" // Resend rejects requests without one
+    },
+    body: JSON.stringify(proWelcomeEmail(details))
+  });
+  if (!res.ok) throw new Error(`Resend ${res.status} ${(await res.text()).slice(0, 200)}`);
+  return "sent";
+}
+
 // current_period_end moved from the subscription to its items in newer API versions.
 const periodEnd = (sub) => sub.current_period_end || sub.items?.data?.[0]?.current_period_end || null;
 
+// Returns what the welcome email needs when the user is now Pro through this subscription,
+// otherwise null.
 async function syncSubscription(stripe, db, subscriptionId, hintUserId) {
   const sub = await stripe.subscriptions.retrieve(subscriptionId);
   const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
 
   // Find the user: by customer id first, then the app_user_id we put on the checkout.
   let { rows } = await db.query(
-    "SELECT app_user_id, stripe_subscription_id, plan_source FROM app_user WHERE stripe_customer_id = $1",
+    "SELECT app_user_id, stripe_subscription_id, plan_source, email_address, first_name FROM app_user WHERE stripe_customer_id = $1",
     [customerId]
   );
   if (rows.length === 0) {
     const id = Number(hintUserId || sub.metadata?.app_user_id);
     if (Number.isInteger(id)) {
       ({ rows } = await db.query(
-        "SELECT app_user_id, stripe_subscription_id, plan_source FROM app_user WHERE app_user_id = $1",
+        "SELECT app_user_id, stripe_subscription_id, plan_source, email_address, first_name FROM app_user WHERE app_user_id = $1",
         [id]
       ));
     }
   }
   if (rows.length === 0) {
     console.warn("No user for subscription", sub.id, "customer", customerId);
-    return;
+    return null;
   }
   const user = rows[0];
 
   // Comped accounts (free Pro, set by hand) are never changed by Stripe.
   if (user.plan_source === "comp") {
     console.log("Ignoring subscription", sub.id, "for comped user", user.app_user_id);
-    return;
+    return null;
   }
 
   // An old, finished subscription mustn't overwrite a newer one.
   if (user.stripe_subscription_id && user.stripe_subscription_id !== sub.id && !PRO_STATUSES.has(sub.status)) {
     console.log("Ignoring old subscription", sub.id, "for user", user.app_user_id);
-    return;
+    return null;
   }
 
   const isPro = PRO_STATUSES.has(sub.status);
@@ -169,6 +230,17 @@ async function syncSubscription(stripe, db, subscriptionId, hintUserId) {
     ]
   );
   console.log("user", user.app_user_id, "->", isPro ? "pro" : "free", `(${sub.status})`);
+  if (!isPro) return null;
+  const price = sub.items?.data?.[0]?.price || {};
+  return {
+    userId: user.app_user_id,
+    email: user.email_address,
+    firstName: user.first_name,
+    interval: price.recurring?.interval || null,
+    cents: price.unit_amount,
+    currency: price.currency,
+    renewsAt: end ? new Date(end * 1000) : null
+  };
 }
 
 exports.handler = async (event) => {
@@ -207,14 +279,24 @@ exports.handler = async (event) => {
     }
 
     const subscriptionId = subscriptionIdFrom(stripeEvent);
+    let welcome = null;
     if (subscriptionId) {
-      const hint = stripeEvent.type === "checkout.session.completed"
-        ? stripeEvent.data.object.client_reference_id
-        : null;
-      await syncSubscription(stripe, db, subscriptionId, hint);
+      const completed = stripeEvent.type === "checkout.session.completed";
+      const hint = completed ? stripeEvent.data.object.client_reference_id : null;
+      const synced = await syncSubscription(stripe, db, subscriptionId, hint);
+      // Only the completed checkout sends the welcome, and a repeat delivery is a duplicate
+      // above, so each subscriber gets it once.
+      if (completed && synced) welcome = synced;
     }
     await db.query("COMMIT");
     console.log("handled", stripeEvent.type, stripeEvent.id);
+    if (welcome) {
+      try {
+        console.log("Pro welcome for user", welcome.userId, await sendProWelcome(welcome));
+      } catch (err) {
+        console.error("Pro welcome email failed for user", welcome.userId, String(err));
+      }
+    }
     return json(200, { received: true });
   } catch (err) {
     await db.query("ROLLBACK").catch(() => {});
@@ -224,3 +306,6 @@ exports.handler = async (event) => {
     await db.end().catch(() => {});
   }
 };
+
+// For tests.
+exports._test = { money, proWelcomeEmail };

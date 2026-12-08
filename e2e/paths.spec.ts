@@ -315,6 +315,38 @@ test('email preferences: the menu switch saves, and the one-time prompt saves an
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
+// Automatic-renewal terms (California): set apart right above the plan buttons with each price
+// and interval. The test account is comped Pro, so a Free account is faked; no plan is chosen,
+// so no checkout starts.
+test('go pro: the renewal terms sit right above the plan buttons', async ({ page }) => {
+  await page.route('**/test/account?**', async (route) => {
+    try {
+      const res = await route.fetch();
+      const json = { ...(await res.json()), plan: 'free', planSource: null, billingEnabled: true, canManageBilling: false };
+      await route.fulfill({ status: res.status(), headers: res.headers(), json });
+    } catch {
+      // the page moved on before the real response arrived; nothing to fake
+    }
+  });
+  await openGarage(page);
+  await appMenu(page, 'Go Pro');
+  const dialog = page.getByRole('dialog');
+  const terms = dialog.getByTestId('renewal-terms');
+  await expect(terms).toContainText('renews automatically until you cancel');
+  await expect(terms).toContainText('every year at $24');
+  await expect(terms).toContainText('every month at $2.99');
+  await expect(terms).toContainText('No minimum term');
+  await expect(terms).toContainText('Manage Subscription');
+  const yearly = dialog.getByRole('button', { name: /\$24 \/ year/ });
+  const termsBox = await terms.boundingBox();
+  const buttonBox = await yearly.boundingBox();
+  expect(termsBox!.y + termsBox!.height).toBeLessThanOrEqual(buttonBox!.y); // above the buttons
+  expect(buttonBox!.y - (termsBox!.y + termsBox!.height)).toBeLessThan(48); // and right next to them
+  await page.screenshot({ path: 'test-results/go-pro-renewal-terms.png', animations: 'disabled' });
+  await dialog.getByRole('button', { name: 'Not now' }).click();
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 // The real deletion is never sent here (it would delete the test account): the API answer is faked.
 test('delete account: the menu item, the type-"delete" guard, then signed out with a notice', async ({ page }) => {
   let sent: any = null;

@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Typography, Alert } from '@mui/material';
 import { CheckCircleOutline } from '@mui/icons-material';
 import { useAppContext } from '../../App';
-import { BillingInterval, PRICES, startCheckout } from '../../billing';
+import { BillingInterval, PRICES, renewalTerms, startCheckout } from '../../billing';
 
 export type UpgradeReason = 'menu' | 'limit';
 
@@ -57,12 +57,17 @@ export default function UpgradeDialog({ open, reason, onClose }: IUpgradeDialogP
             <CheckCircleOutline fontSize='small' sx={{ color: 'var(--gold-text)' }} /> {f}
           </Typography>
         ))}
+        {error && <Alert severity='error' sx={{ mt: 2 }}>{error}</Alert>}
         <Typography variant='caption' component='p' sx={{ mt: 2, color: 'text.secondary' }}>
-          Renews automatically. Cancel any time from Manage subscription; you keep Pro until the
-          end of the period you paid for. See our <a href='terms.html' target='_blank' rel='noreferrer'>Terms</a> and{' '}
+          Payment is handled by Stripe. See our <a href='terms.html' target='_blank' rel='noreferrer'>Terms</a> and{' '}
           <a href='refunds.html' target='_blank' rel='noreferrer'>Refund Policy</a>.
         </Typography>
-        {error && <Alert severity='error' sx={{ mt: 2 }}>{error}</Alert>}
+        {/* auto-renewal terms: full-strength text set apart right above the plan buttons, not fine print */}
+        <Typography variant='body2' data-testid='renewal-terms' sx={{
+          mt: 1.5, py: 1, px: 1.5, borderLeft: '3px solid var(--gold-text)', borderRadius: 1, bgcolor: 'action.hover',
+        }}>
+          {renewalTerms()}
+        </Typography>
       </DialogContent>
       <DialogActions sx={{ flexDirection: 'column', alignItems: 'stretch', gap: 1, px: 3, pb: 3 }}>
         <Button variant='contained' color='primary' disabled={busy !== null} onClick={() => choose('year')}>

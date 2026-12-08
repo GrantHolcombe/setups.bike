@@ -176,7 +176,10 @@ test('full garage flow', async ({ page, browser }) => {
   await test.step('retire both test bikes', async () => {
     await appMenu(page, 'Retire a Bike from Garage');
     const dialog = page.getByRole('dialog', { name: 'Retire bikes' });
-    for (const box of await dialog.getByRole('checkbox', { name: `${TEST_BRAND} ${model}` }).all()) await box.check();
+    const boxes = dialog.getByRole('checkbox', { name: `${TEST_BRAND} ${model}` });
+    // .all() doesn't wait, so wait for the list to render first (it found none on a fast run)
+    await expect(boxes).toHaveCount(2);
+    for (const box of await boxes.all()) await box.check();
     await dialog.getByRole('button', { name: 'Remove 2 bikes' }).click();
     await waitIdle(page);
     await expect(bikeCard(page, model)).toHaveCount(0);

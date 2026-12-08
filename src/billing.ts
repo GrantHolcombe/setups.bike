@@ -45,6 +45,14 @@ export const openBillingPortal = (token: string) =>
   call<{ url: string }>('portal', { method: 'POST', body: JSON.stringify({ token }) });
 
 export const PRICES = {
-  month: { label: '$2.99 / month', detail: 'Billed monthly' },
-  year: { label: '$24 / year', detail: 'Save 33% vs monthly' },
+  month: { amount: '$2.99', label: '$2.99 / month', detail: 'Billed monthly' },
+  year: { amount: '$24', label: '$24 / year', detail: 'Save 33% vs monthly' },
 };
+
+// The auto-renewal terms shown right above the plan buttons (California's automatic renewal law
+// wants them clear and next to the button): that Pro renews, how often, at what price, that there's
+// no minimum term, and how to cancel. The welcome email from stripeWebhook says the same.
+export const renewalTerms = () =>
+  `Pro renews automatically until you cancel: every year at ${PRICES.year.amount} on the yearly plan, ` +
+  `or every month at ${PRICES.month.amount} on the monthly plan. No minimum term. Cancel anytime from ` +
+  `Manage Subscription in the menu; you keep Pro until the end of the period you've paid for.`;
