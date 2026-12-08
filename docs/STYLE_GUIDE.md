@@ -1,7 +1,7 @@
 # Setups.Bike style guide
 
 How the app looks and behaves, so new screens match the existing ones. React + MUI v5, with
-color tokens in [`src/index.css`](../src/index.css) and the MUI theme in
+color tokens in [`landing/landing.css`](../landing/landing.css) (inlined into index.html, so they apply before the JS loads) and the MUI theme in
 [`src/App.tsx`](../src/App.tsx) (`makeTheme`). When you add a new pattern, add it here.
 
 ## Principles
@@ -38,11 +38,11 @@ Rules:
 - Gold **text** always uses `--gold-text`, which the theme applies to text/outlined `primary`
   buttons, outlined chips and focused inputs automatically.
 - Don't use MUI `secondary` (pure red) for actions; use `error` for destructive ones.
-- Links (`<a>`) are `--gold-text` everywhere, set globally in `index.css` (the legal pages use the same light/dark pair). Never the browser's default blue.
+- Links (`<a>`) are `--gold-text` everywhere, set globally in `landing/landing.css` (the legal pages use the same light/dark pair). Never the browser's default blue.
 
 ## Type
 
-- System font stack (see `body` in `index.css`); MUI typography variants on top.
+- System font stack (see `body` in `landing/landing.css`); MUI typography variants on top.
 - Dialog titles: `DialogTitle` (h6). Body text in dialogs: `body2`. Captions: `caption`.
 - Bike cards: `.modelHeader` (model, small) above `.brandHeader` (brand, 2rem).
 - MUI buttons are uppercase by default; leave that as is for consistency.
@@ -52,7 +52,7 @@ Rules:
 - MUI's 8 px grid: `sx={{ mb: 2 }}` = 16 px. Prefer `sx` spacing over pixel values.
 - Cards are max 360 px wide in an auto-fit grid; dialogs are `maxWidth="xs"` (`"sm"` for lists).
 - Everything must work at phone width (360 px and up) with no sideways scrolling.
-- The page is locked on mobile (`src/index.css`): `touch-action: pan-y` allows vertical scrolling
+- The page is locked on mobile (`landing/landing.css`): `touch-action: pan-y` allows vertical scrolling
   only (no pinch or double-tap zoom, no sideways drag), with horizontal overflow clipped and no
   sideways bounce. Keep inputs at 16 px or larger, or iOS zooms in when one is focused.
 
@@ -135,3 +135,11 @@ Every modal is an MUI `Dialog`. Don't use `Modal` with a hand-positioned `Box`.
 - Dropdown menus (`Menu`/`Popover`) don't lock page scrolling (theme default in `App.tsx`): the
   lock made iPhone Safari jump to the top while a menu was open.
 - Read-only settings (ride notes, shared setups) use `SettingsSummary`.
+
+## Landing page
+
+The signed-out landing page is plain HTML (`landing/landing.html`), built into `index.html` by
+`scripts/build-landing.js` before `npm start` and `npm run build`; edit `landing/`, never
+`public/index.html` (generated). Its prices and free bike limit come from
+`legal/site.config.json`. Its "Clip In" links copy the contained gold MUI button in CSS
+(`.clipIn`), so keep the two in step if the button style changes.

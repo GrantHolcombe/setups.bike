@@ -2,19 +2,16 @@ import { render, screen } from '@testing-library/react';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import App from './App';
 
-test('signed out, the app shows the landing page, sign-in and the legal links', () => {
+// The landing page itself is static HTML in index.html (landing/landing.html, tested in
+// e2e/landing.spec.ts). Signed out, React shows it and leaves the header and footer to it.
+test('signed out, the app shows the static landing page and adds no header or footer of its own', () => {
+  document.documentElement.className = 'in-app';
   render(
     <GoogleOAuthProvider clientId='test-client'>
       <App />
     </GoogleOAuthProvider>
   );
-  // landing page: headline, what it remembers, plans, and a sign-in button at the top and bottom
-  expect(screen.getByRole('heading', { level: 1, name: /saved for every bike/i })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: 'What it remembers' })).toBeTruthy();
-  expect(screen.getByRole('heading', { name: 'Free and Pro' })).toBeTruthy();
-  expect(screen.getAllByRole('button', { name: /clip in/i })).toHaveLength(2);
-  expect(screen.getAllByText(/sign in with google or your email/i)).toHaveLength(2);
-  for (const name of ['Terms', 'Privacy', 'Refunds']) {
-    expect(screen.getByRole('link', { name })).toBeTruthy();
-  }
+  expect(document.documentElement.classList.contains('in-app')).toBe(false);
+  expect(screen.queryByRole('img', { name: 'Setups.Bike' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Terms' })).toBeNull();
 });

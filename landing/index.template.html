@@ -1,8 +1,13 @@
 <!DOCTYPE html>
+<!-- Source of public/index.html: scripts/build-landing.js fills in landing/head.js,
+     landing/landing.css and landing/landing.html (npm start and npm run build do it first).
+     Edit this file, not public/index.html, which is generated and gitignored. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- landing or app? decided before the first paint (landing/head.js) -->
+    <script>/*head-script*/</script>
     <title>Setups.Bike: tire and suspension settings for every bike</title>
     <meta name="description" content="Save tire pressure, fork and shock settings, tokens and named setups for every bike in your garage. Log how each ride felt and share a setup with a link." />
 
@@ -45,9 +50,10 @@
     <meta name="twitter:description" content="Save tire pressure, fork and shock settings for every bike, log how each ride felt, and share a setup with a link." />
     <meta name="twitter:image" content="https://setups.bike/og-image.png" />
     <link rel="canonical" href="https://setups.bike/" />
+    <style>/*landing-css*/</style>
   </head>
   <body>
-    <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root"></div>
+<!--landing-->
   </body>
 </html>

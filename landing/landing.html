@@ -1,0 +1,76 @@
+    <!-- What a signed-out visitor sees: what the app does, Free vs Pro, and the sign-in links.
+         Plain HTML so it shows before (or without) JavaScript, for crawlers and link previews.
+         It records the rider's own settings and never suggests any (see docs/ROADMAP.md, 2.4).
+         scripts/build-landing.js puts it in index.html and fills the double-brace values from
+         legal/site.config.json. The app hides it with html.in-app (src/landing.ts). -->
+    <div id="landing">
+      <header class="siteBar">
+        <img src="%PUBLIC_URL%/img/logos/setups-logo.svg" class="siteLogo" alt="Setups.Bike" width="175" height="175" fetchpriority="high" />
+      </header>
+      <main class="landing">
+        <section class="landingHero">
+          <div class="landingIntro">
+            <h1>Tire pressure and suspension settings, saved for every bike.</h1>
+            <p class="landingLead">
+              Forgot your rebound clicks again? Write down what each bike is dialed to, and it's
+              on your phone at the trailhead next time.
+            </p>
+            <div class="landingCta">
+              <a class="clipIn" href="/?signin" data-signin>Clip In</a>
+              <span class="landingNote">Free. Sign in with Google or your email.</span>
+              <noscript><span class="landingNote">Setups.Bike needs JavaScript to save your settings.</span></noscript>
+            </div>
+          </div>
+          <picture class="landingShot">
+            <source srcset="%PUBLIC_URL%/img/landing/card-dark.webp" media="(prefers-color-scheme: dark)" />
+            <img src="%PUBLIC_URL%/img/landing/card-light.webp" width="362" height="538" loading="eager"
+              alt="A bike card in Setups.Bike: a Specialized Stumpjumper Evo with tire pressures, fork and shock pressure, compression and rebound clicks, and volume tokens, on a saved setup called Dry" />
+          </picture>
+        </section>
+
+        <section class="landingSection">
+          <h2>What it remembers</h2>
+          <ul class="landingList">
+            <li><strong>Tire pressure</strong><span>front and rear</span></li>
+            <li><strong>Fork and shock pressure</strong><span>in whatever units you run</span></li>
+            <li><strong>Compression and rebound clicks</strong><span>low- and high-speed, if your damper has both</span></li>
+            <li><strong>Volume tokens</strong><span>front and rear</span></li>
+            <li><strong>Every bike in your garage</strong><span>in the order you want them</span></li>
+          </ul>
+        </section>
+
+        <section class="landingSection">
+          <h2>Free and Pro</h2>
+          <div class="landingPlans">
+            <div class="landingPlan">
+              <h3>Free</h3>
+              <p class="landingPrice">$0</p>
+              <ul>
+                <li>Up to {{freeBikeLimit}} bikes</li>
+                <li>All the settings above</li>
+                <li>Works on any phone; add it to your home screen</li>
+              </ul>
+            </div>
+            <div class="landingPlan pro">
+              <h3>Pro</h3>
+              <p class="landingPrice">{{proMonthlyPrice}}<span>/month</span> or {{proYearlyPrice}}<span>/year</span></p>
+              <ul>
+                <li>Unlimited bikes</li>
+                <li>Saved setups per bike: "Dry", "Wet", "Bike park"</li>
+                <li>Ride notes, each with a snapshot of that day's settings</li>
+                <li>Share a setup with a link; friends can copy it into their garage</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="landingSection landingEnd">
+          <a class="clipIn" href="/?signin" data-signin>Clip In</a>
+          <span class="landingNote">Sign in with Google or your email.</span>
+          <p class="landingNote">Your numbers, your bike. Setups.Bike keeps the settings you choose.</p>
+        </section>
+      </main>
+      <footer class="siteFooter">
+        <a href="%PUBLIC_URL%/terms.html">Terms</a> · <a href="%PUBLIC_URL%/privacy.html">Privacy</a> · <a href="%PUBLIC_URL%/refunds.html">Refunds</a>
+      </footer>
+    </div>

@@ -45,7 +45,7 @@ test.describe('signed out', () => {
     await expect(page.getByRole('heading', { level: 1, name: /saved for every bike/i })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'What it remembers' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Free and Pro' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /clip in/i })).toHaveCount(2);
+    await expect(page.getByRole('link', { name: /clip in/i })).toHaveCount(2);
     await expect(page.getByText('Sign in with Google or your email.').first()).toBeVisible();
     await expect(page.getByRole('img', { name: /bike card in Setups\.Bike/ })).toBeVisible();
     for (const name of ['Terms', 'Privacy', 'Refunds']) await expect(page.getByRole('link', { name })).toBeVisible();
@@ -65,7 +65,7 @@ test.describe('signed out', () => {
       return route.fulfill({ status: 200, body: JSON.stringify({ token: sessionToken(), isNew: false }) });
     });
     await page.goto('/?utm_source=sticker');
-    await page.getByRole('button', { name: /clip in/i }).first().click();
+    await page.getByRole('link', { name: /clip in/i }).first().click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
     await dialog.getByLabel('Email').fill('rider@example.com');
@@ -92,7 +92,7 @@ test.describe('signed out', () => {
     // (bug: the dialog stayed "busy" after an email sign-in until the page was reloaded)
     await page.getByTestId('PedalBikeIcon').click();
     await page.getByRole('menuitem', { name: 'Logout' }).click();
-    await page.getByRole('button', { name: /clip in/i }).first().click();
+    await page.getByRole('link', { name: /clip in/i }).first().click();
     await expect(dialog.getByLabel('Email')).toBeEnabled();
     await expect(dialog.getByLabel('Email')).toHaveValue('');
     await expect(dialog.getByRole('button', { name: 'Continue with Google' })).toBeEnabled();
@@ -371,7 +371,7 @@ test('delete account: the menu item, the type-"delete" guard, then signed out wi
   await expect(del).toBeEnabled();
   await del.click();
   await expect(page.getByText('Your account has been deleted.')).toBeVisible();
-  await expect(page.getByRole('button', { name: /clip in/i }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: /clip in/i }).first()).toBeVisible();
   expect(sent).toEqual({ token, confirm: 'delete' });
   await page.unrouteAll({ behavior: 'ignoreErrors' });
 });

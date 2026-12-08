@@ -14,7 +14,7 @@ import { EmailPrompt, NameDialog, SharedSetupView, SignInDialog, UpgradeDialog, 
 import { profileFromToken } from './signin';
 import { applyUpdate, useUpdateAvailable } from './pwa';
 import { readSignupSource } from './signupSource';
-import Landing from './components/Landing/Landing';
+import { listenForSignIn, syncLanding, takeSignInParam } from './landing';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 
@@ -69,7 +69,7 @@ export interface IJWT {
 }
 
 
-//light or dark, following the browser/system setting (matches the CSS tokens in index.css)
+//light or dark, following the browser/system setting (matches the CSS tokens in landing/landing.css)
 const makeTheme = (mode: 'light' | 'dark') => createTheme({
   palette: {
     mode,
@@ -211,6 +211,9 @@ const initialShareId = new URLSearchParams(window.location.search).get(SHARE_PAR
 //first-touch sign-up source from this visit's link (memory only; see src/signupSource.ts)
 const signupSource = readSignupSource(window.location.search, SHARE_PARAM);
 
+//?signin: a landing-page Clip In link followed before the app ran; open sign-in once loaded
+const signInRequested = takeSignInParam();
+
 function App() {
   const prefersDark = useMediaQuery('(prefers-color-scheme: dark)', { noSsr: true });
   const theme = React.useMemo(() => makeTheme(prefersDark ? 'dark' : 'light'), [prefersDark]);
@@ -225,7 +228,7 @@ function App() {
   //the one-time "news by email?" prompt was answered this visit (hides it right away)
   const [emailPromptDone, setEmailPromptDone] = useState(false);
   //"Clip In": Google or an emailed code
-  const [signInOpen, setSignInOpen] = useState(false);
+  const [signInOpen, setSignInOpen] = useState(signInRequested && !savedSession);
   //new email sign-ups have no name; asked once per visit until they give one
   const [nameSkipped, setNameSkipped] = useState(false);
   const [upgrade, setUpgrade] = useState<{ open: boolean, reason: UpgradeReason }>({ open: false, reason: 'menu' });
@@ -514,12 +517,18 @@ function App() {
 
   const pastDue = account?.plan === 'pro' && account.planStatus === 'past_due';
 
+  //the static landing page (index.html) shows when signed out with no shared setup open
+  const showLanding = !isAauthenticated && !sharedId;
+  useEffect(() => syncLanding(showLanding), [showLanding]);
+  //its Clip In links open the sign-in dialog in place
+  useEffect(() => listenForSignIn(() => setSignInOpen(true)), []);
+
   return (
     <ThemeProvider theme={theme}>
     <AppContext.Provider value={{ loading: isLoading, setLoading: setIsLoading, token: jwt, refreshBikes: getBikes, account, refreshAccount, openUpgrade, manageBilling, setups, refreshSetups, shares, refreshShares }}>
       <LoadingOverlay visible={isLoading} />
-      <Header isAuth={isAauthenticated} profile={profile} bikeList={bikes} addBikeOpen={addBikeOpen} setAddBikeOpen={setAddBikeOpen} logout={logout}
-        onAccountDeleted={() => { logout(); setNotice({ severity: 'success', text: 'Your account has been deleted.' }); }}/>
+      {!showLanding && <Header isAuth={isAauthenticated} profile={profile} bikeList={bikes} addBikeOpen={addBikeOpen} setAddBikeOpen={setAddBikeOpen} logout={logout}
+        onAccountDeleted={() => { logout(); setNotice({ severity: 'success', text: 'Your account has been deleted.' }); }}/>}
       {offline && (
         <Alert severity='info' color='success' sx={{ maxWidth: 600, mx: 'auto', mb: 2, position: 'relative', zIndex: 1 }}>
           You're offline. Changes can't be saved until you're back online.
@@ -530,7 +539,7 @@ function App() {
         <SharedSetupView shareId={sharedId} signedIn={!!jwt} belowWelcome={isAauthenticated} copying={copying} copyError={copyError}
           onCopy={copySharedToGarage} onClose={closeShared} />
         </React.Suspense>
-      : isAauthenticated && profile && bikes ? 
+      : isAauthenticated && profile && bikes &&
         <div className='bikeInputForm'>
           {pastDue && (
             <Alert severity='warning' sx={{ maxWidth: 600, mx: 'auto', mb: 2 }}
@@ -545,11 +554,6 @@ function App() {
             {!isLoading && bikes.length === 0 && <Button className='swing ctaAdd' variant='contained' color='primary' onClick={() => setAddBikeOpen(true)}>Add a Bike</Button>}
           </div>
         </div>
-        :
-        <div style={{display: isLoading ? 'none' : 'block'}}>
-          <Landing onSignIn={() => setSignInOpen(true)} />
-        </div>
-
       }
       <WhenOpened open={signInOpen}>
         <SignInDialog open={signInOpen} onClose={() => { setSignInOpen(false); setPendingCopy(false); }}
@@ -577,9 +581,10 @@ function App() {
         {notice ? <Alert severity={notice.severity} color={notice.severity === 'error' ? 'error' : 'success'}
           onClose={() => setNotice(null)} variant='filled'>{notice.text}</Alert> : <span />}
       </Snackbar>
-      <footer className='legalFooter'>
+      {/* the landing page has its own static footer */}
+      {!showLanding && <footer className='legalFooter'>
         <a href='terms.html'>Terms</a> · <a href='privacy.html'>Privacy</a> · <a href='refunds.html'>Refunds</a>
-      </footer>
+      </footer>}
     </AppContext.Provider>
     </ThemeProvider>
   )

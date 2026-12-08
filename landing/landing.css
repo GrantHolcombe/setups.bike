@@ -1,0 +1,285 @@
+/* Inlined into index.html by scripts/build-landing.js, so it applies before (or without) the
+   app's JS: the color tokens and page basics for the whole app, then the static landing page. */
+
+/* Landing or app (landing/head.js and src/landing.ts set html.in-app) */
+html.in-app #landing {
+  display: none;
+}
+
+/* Color tokens. Light is the default; dark follows the browser/system setting.
+   Declaring color-scheme also stops browsers from auto-darkening the page on their own
+   (which turned the background dark but left the text dark too). */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --text: #1c1c1c;
+  --text-muted: #5f5f5f;
+  --border: #cdcdcd;
+  --divider: #eeeeee;
+  --input-bg: transparent;
+  /* brand gold used as text, outlines and icons: deeper in light mode so it's readable on
+     white (5.3:1); the gold fill itself (#daa530) is unchanged */
+  --gold-text: #8a6514;
+  --ink: #1c1c1c;
+  --shadow: 0px 5px 5px -3px rgba(0, 0, 0, 0.2), 0px 8px 10px 1px rgba(0, 0, 0, 0.14), 0px 3px 14px 2px rgba(0, 0, 0, 0.12);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121212;
+    --surface: #1e1e1e;
+    --text: #ececec;
+    --text-muted: #b0b0b0;
+    --border: #4a4a4a;
+    --divider: #333333;
+    --gold-text: #daa530;
+    --shadow: 0px 5px 5px -3px rgba(0, 0, 0, 0.6), 0px 8px 10px 1px rgba(0, 0, 0, 0.5), 0px 3px 14px 2px rgba(0, 0, 0, 0.45);
+  }
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+}
+
+html {
+  background: var(--bg);
+}
+
+/* links are brand gold text, never the browser's default blue (docs/STYLE_GUIDE.md) */
+a {
+  color: var(--gold-text);
+}
+
+/* Mobile: no pinch or double-tap zoom, and the page never slides sideways. touch-action allows
+   only vertical scrolling (iPhone Safari ignores user-scalable=no in the viewport tag, but honors
+   this). Inputs stay at 16px so iOS doesn't auto-zoom when one is focused. */
+html, body {
+  touch-action: pan-y;
+  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
+}
+
+/* Gold header bar and logo tile, the same as the React Header (src/components/Header) */
+.siteBar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 150px;
+  background: goldenrod;
+}
+
+.siteLogo {
+  background: red;
+  border-radius: 8px;
+  height: 175px;
+  margin: 15px;
+  display: block;
+}
+
+@media only screen and (max-width: 600px) {
+  .siteLogo {
+    margin: 15px auto;
+  }
+}
+
+.siteFooter {
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+  padding: 24px 16px;
+}
+
+.siteFooter a {
+  color: var(--text-muted);
+}
+
+/* "Clip In": a link that looks like the app's contained gold MUI button (large) */
+.clipIn {
+  display: inline-block;
+  font-family: "Roboto", "Helvetica", "Arial", sans-serif;
+  font-weight: 500;
+  font-size: 0.9375rem;
+  line-height: 1.75;
+  letter-spacing: 0.02857em;
+  text-transform: uppercase;
+  text-decoration: none;
+  padding: 8px 22px;
+  border-radius: 4px;
+  background: #daa530;
+  color: var(--ink);
+  box-shadow: 0px 3px 1px -2px rgba(0, 0, 0, 0.2), 0px 2px 2px 0px rgba(0, 0, 0, 0.14), 0px 1px 5px 0px rgba(0, 0, 0, 0.12);
+  transition: background-color 250ms, box-shadow 250ms;
+}
+
+.clipIn:hover {
+  background: #997322;
+  box-shadow: 0px 2px 4px -1px rgba(0, 0, 0, 0.2), 0px 4px 5px 0px rgba(0, 0, 0, 0.14), 0px 1px 10px 0px rgba(0, 0, 0, 0.12);
+}
+
+.clipIn:focus-visible {
+  outline: 2px solid var(--gold-text);
+  outline-offset: 2px;
+}
+
+.landing {
+  max-width: 960px;
+  margin: 205px auto 0; /* clears the 150px header bar and the logo tile below it */
+  padding: 0 16px;
+  color: var(--text);
+}
+
+.landingHero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+  text-align: center;
+}
+
+.landing h1 {
+  font-size: 1.9rem;
+  line-height: 1.2;
+  margin: 0 0 12px;
+}
+
+.landingLead {
+  font-size: 1.1rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin: 0 0 20px;
+}
+
+.landingCta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.landingNote {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.landingShot img {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
+.landingSection {
+  margin: 48px auto 0;
+  max-width: 640px;
+}
+
+.landing h2 {
+  font-size: 1.4rem;
+  margin: 0 0 16px;
+  text-align: center;
+}
+
+.landingList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.landingList li {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.landingList li span {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+}
+
+.landingPlans {
+  display: grid;
+  gap: 16px;
+}
+
+.landingPlan {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  padding: 16px 20px;
+}
+
+.landingPlan.pro {
+  border-color: var(--gold-text);
+}
+
+.landingPlan h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.landingPlan.pro h3 {
+  color: var(--gold-text);
+}
+
+.landingPrice {
+  font-size: 1.3rem;
+  font-weight: 600;
+  margin: 4px 0 8px;
+}
+
+.landingPrice span {
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.landingPlan ul {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.6;
+}
+
+.landingEnd {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+/* wider screens: text beside the screenshot, plans side by side */
+@media (min-width: 760px) {
+  .landingHero {
+    flex-direction: row;
+    justify-content: center;
+    text-align: left;
+    gap: 48px;
+  }
+  .landingIntro {
+    max-width: 440px;
+  }
+  .landing h1 {
+    font-size: 2.3rem;
+  }
+  .landingCta {
+    align-items: flex-start;
+  }
+  .landingPlans {
+    grid-template-columns: 1fr 1fr;
+  }
+}
