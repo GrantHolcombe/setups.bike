@@ -30,12 +30,15 @@ announcement".
    `dkim=pass`, `spf=pass` and `dmarc=pass`.
 2. Grant reviews the test and gives a clear yes.
 3. Any new service that sends as setups.bike (another email tool, a form provider) has to be
-   added to SPF/DKIM first, or DMARC fails it. Tell the dev session before using it.
+   added to SPF/DKIM first. Since DMARC is `p=quarantine`, its mail lands in spam otherwise.
+   Tell the dev session before using it.
 4. Report tracking as totals. Per-person opens and clicks stay in Resend.
 
-DMARC: `_dmarc.setups.bike` is `p=none`, with reports in Cloudflare (setups.bike > Email > DMARC
-Management). It covers `mail.setups.bike`. Board card "DMARC review: consider p=quarantine
-(around 2026-12-06)".
+DMARC: `_dmarc.setups.bike` is **`p=quarantine`** since 2026-12-08 (was `p=none`; the dev session
+changed it with Grant's OK after 30 days of reports showed only Resend sending as setups.bike,
+5/5 passing with SPF and DKIM aligned). Reports are in Cloudflare (setups.bike > Email > DMARC
+Management). `mail.setups.bike` has no record of its own, so it inherits quarantine; `pct`
+defaults to 100. Mail that fails SPF/DKIM alignment now goes to spam. The DMARC review card is Done.
 
 ## Base template: `setups-bike-base`
 

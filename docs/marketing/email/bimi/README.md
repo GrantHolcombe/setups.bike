@@ -31,10 +31,11 @@ devices. So the mark-only file is for email and other marketing use.
    identical bytes; exempt from the North America geo limit).
 2. ✅ **BIMI record** added in Cloudflare 2026-11-23 and resolving: TXT
    `default._bimi.mail.setups.bike` = `v=BIMI1; l=https://setups.bike/bimi/logo.svg;` (add
-   `a=<certificate .pem URL>` once there is a certificate). It has no effect until DMARC is
-   tightened.
-3. **DMARC `p=quarantine; pct=100`** on both `setups.bike` and `mail.setups.bike`, after the
-   DMARC review (card, around 2026-12-06). Yahoo can then show the logo.
+   `a=<certificate .pem URL>` once there is a certificate).
+3. ✅ **DMARC `p=quarantine`** live on `setups.bike` since 2026-12-08 (`pct` defaults to 100;
+   `mail.setups.bike` inherits it). Yahoo can now show the logo, though it may also weigh sending
+   volume and reputation. Still to do: run the BIMI checker (https://bimigroup.org/bimi-generator/)
+   against `mail.setups.bike`.
 4. **Later, when revenue covers it:** a CMC certificate (DigiCert, GlobalSign or SSL.com) for
    Gmail. Proof of more than a year of public use: the logo has been in the repo since
    2024-07-20, and the Wayback Machine has setups.bike from 2024-10-12. Issuers also want
