@@ -2,7 +2,9 @@ import * as React from 'react';
 import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Divider, TextField, Typography,
 } from '@mui/material';
+import KeyIcon from '@mui/icons-material/KeyOutlined';
 import { requestEmailCode, verifyEmailCode } from '../../signin';
+import { autofillAvailable, passkeysSupported, signInWithPasskey } from '../../passkeys';
 import CodeInput from './CodeInput';
 import type { ISignupSource } from '../../signupSource';
 
@@ -11,8 +13,8 @@ interface ISignInDialogProps {
   onClose: () => void;
   // starts Google sign-in (the dialog closes first)
   onGoogle: () => void;
-  // email sign-in finished
-  onSignedIn: (token: string, isNew: boolean) => void;
+  // email-code or passkey sign-in finished
+  onSignedIn: (token: string, isNew: boolean, method: 'email' | 'passkey') => void;
   signupSource: ISignupSource;
 }
 
@@ -25,7 +27,10 @@ const GoogleMark = () => (
   </svg>
 );
 
-// "Clip In": Continue with Google, or get a one-time code by email (card "Sign-in 2").
+// "Clip In": Continue with Google, a passkey, or a one-time code by email (cards "Sign-in 2" and
+// "Sign-in with passkey"). Passkeys are offered two ways: the button opens the browser's passkey
+// dialog, and the email field lists them in its autofill suggestions (conditional mediation),
+// which waits in the background while the first step is showing.
 // Follows the dialog pattern in docs/STYLE_GUIDE.md. Never says whether an address has an account.
 export default function SignInDialog({ open, onClose, onGoogle, onSignedIn, signupSource }: ISignInDialogProps) {
   const [step, setStep] = React.useState<'start' | 'code'>('start');
@@ -43,6 +48,51 @@ export default function SignInDialog({ open, onClose, onGoogle, onSignedIn, sign
   }, [open]);
 
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const canPasskey = React.useMemo(() => passkeysSupported(), []);
+
+  const passkeyDone = (token: string | null) => {
+    if (!token) return false;
+    setBusy(false);
+    setEmail('');
+    onSignedIn(token, false, 'passkey');
+    return true;
+  };
+  const passkeyError = (err: any) =>
+    setError(err?.message || "That passkey didn't work. Try again, or use Google or an email code.");
+
+  // The email field's passkey suggestions: one waiting request while the first step shows.
+  // Leaving the step (sending a code, closing) cancels it quietly.
+  const autofill = React.useRef<AbortController | null>(null);
+  React.useEffect(() => {
+    if (!open || step !== 'start' || !canPasskey) return;
+    const controller = new AbortController();
+    autofill.current = controller;
+    (async () => {
+      if (!(await autofillAvailable()) || controller.signal.aborted) return;
+      try {
+        passkeyDone(await signInWithPasskey({ conditional: true, signal: controller.signal }));
+      } catch (err) {
+        if (!controller.signal.aborted) passkeyError(err);
+      }
+    })();
+    return () => controller.abort();
+    // passkeyDone and onSignedIn only matter once a passkey is picked
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, step, canPasskey]);
+
+  // The button: the browser can only run one passkey request at a time, so the autofill one
+  // stops first.
+  const passkeyButton = async () => {
+    autofill.current?.abort();
+    setBusy(true);
+    setError('');
+    try {
+      if (!passkeyDone(await signInWithPasskey())) setBusy(false);
+    } catch (err) {
+      passkeyError(err);
+      setBusy(false);
+    }
+  };
 
   const send = async (again = false) => {
     if (!validEmail) { setError('Enter a valid email address.'); return; }
@@ -71,7 +121,7 @@ export default function SignInDialog({ open, onClose, onGoogle, onSignedIn, sign
       // signed in: forget the address (a shared device shouldn't show it to the next person)
       setBusy(false);
       setEmail('');
-      onSignedIn(token, isNew);
+      onSignedIn(token, isNew, 'email');
     } catch (err: any) {
       setError(err?.status === 401
         ? "That code didn't work. Check the latest email, or send a new code."
@@ -93,9 +143,15 @@ export default function SignInDialog({ open, onClose, onGoogle, onSignedIn, sign
               onClick={() => { onClose(); onGoogle(); }} sx={{ textTransform: 'none', fontSize: '1rem' }}>
               Continue with Google
             </Button>
+            {canPasskey && (
+              <Button fullWidth variant='outlined' color='inherit' startIcon={<KeyIcon />} disabled={busy}
+                onClick={passkeyButton} sx={{ textTransform: 'none', fontSize: '1rem', mt: 1.5 }}>
+                Sign in with a passkey
+              </Button>
+            )}
             <Divider sx={{ my: 2, color: 'text.secondary', fontSize: '0.875rem' }}>or</Divider>
             <Box component='form' noValidate onSubmit={(e) => { e.preventDefault(); send(); }}>
-              <TextField fullWidth label='Email' type='email' autoComplete='email' value={email}
+              <TextField fullWidth label='Email' type='email' autoComplete={canPasskey ? 'email webauthn' : 'email'} value={email}
                 onChange={(e) => setEmail(e.target.value)} disabled={busy} inputProps={{ inputMode: 'email' }} />
               <Button fullWidth type='submit' variant='contained' sx={{ mt: 2 }} disabled={busy}>
                 Email me a code

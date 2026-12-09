@@ -10,7 +10,8 @@ import { IAccount, getAccount, openBillingPortal } from './billing';
 import { IBikeSetup, listSetups } from './setups';
 import { IShare, SHARE_PARAM, copyShare, listShares } from './shares';
 import { LoadingOverlay } from './components/Spinner';
-import { EmailPrompt, NameDialog, SharedSetupView, SignInDialog, UpgradeDialog, WhenOpened, preloadParts } from './lazy';
+import { EmailPrompt, NameDialog, PasskeyOffer, SharedSetupView, SignInDialog, UpgradeDialog, WhenOpened, preloadParts } from './lazy';
+import { deviceCanMakePasskeys, listPasskeys, offerDismissed, passkeysSupported } from './passkeys';
 import { profileFromToken } from './signin';
 import { applyUpdate, useUpdateAvailable } from './pwa';
 import { readSignupSource } from './signupSource';
@@ -227,6 +228,8 @@ function App() {
   const [account, setAccount] = useState<IAccount>();
   //the one-time "news by email?" prompt was answered this visit (hides it right away)
   const [emailPromptDone, setEmailPromptDone] = useState(false);
+  //the one-time passkey offer: 'check' after a Google or email-code sign-in, 'show' while it's up
+  const [passkeyOffer, setPasskeyOffer] = useState<'no' | 'check' | 'show'>('no');
   //"Clip In": Google or an emailed code
   const [signInOpen, setSignInOpen] = useState(signInRequested && !savedSession);
   //new email sign-ups have no name; asked once per visit until they give one
@@ -440,6 +443,7 @@ function App() {
       .then(async (res) => {
         if (!res.ok) throw new Error(`addUser ${res.status}`);
         setJwt((await res.json()).token);
+        setPasskeyOffer('check');
       })
       .catch(err => {
         console.warn(err);
@@ -481,8 +485,9 @@ function App() {
     onError: (error?: any) => console.log('Login Failed:', error)
   });
 
-  //email sign-in finished (SignInDialog); Google sign-in goes through login() above
-  const emailSignedIn = (token: string) => {
+  //email-code or passkey sign-in finished (SignInDialog); Google sign-in goes through login() above
+  const emailSignedIn = (token: string, _isNew: boolean, method: 'email' | 'passkey') => {
+    if (method === 'email') setPasskeyOffer('check');
     setSignInOpen(false);
     setProfile(profileFromToken(token));
     setIsAuthenticated(true);
@@ -513,7 +518,24 @@ function App() {
     setAccount(undefined);
     setSetups([]);
     setShares([]);
+    setPasskeyOffer('no');
   };
+
+  //once after a Google or email-code sign-in (not a passkey one), after the name and email
+  //questions: offer a passkey if this device can make one, it wasn't turned down here, and the
+  //account has none
+  const questionsDone = !!account && (!needsName || nameSkipped) && (account.marketingEmails !== null || emailPromptDone);
+  useEffect(() => {
+    if (passkeyOffer !== 'check' || !questionsDone || sharedId) return;
+    let live = true;
+    (async () => {
+      const show = passkeysSupported() && !offerDismissed() && await deviceCanMakePasskeys()
+        && (await listPasskeys(jwt).catch(() => [{}])).length === 0;
+      if (live) setPasskeyOffer(show ? 'show' : 'no');
+    })();
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [passkeyOffer, questionsDone, sharedId]);
 
   const pastDue = account?.plan === 'pro' && account.planStatus === 'past_due';
 
@@ -565,6 +587,14 @@ function App() {
       {/* asked once of anyone who has never chosen (new sign-ups), after the name question */}
       {isAauthenticated && !sharedId && account?.marketingEmails === null && !emailPromptDone && (!needsName || nameSkipped) && (
         <React.Suspense fallback={null}><EmailPrompt onDone={() => setEmailPromptDone(true)} /></React.Suspense>
+      )}
+      {isAauthenticated && passkeyOffer === 'show' && (
+        <React.Suspense fallback={null}>
+          <PasskeyOffer onDone={(added) => {
+            setPasskeyOffer('no');
+            if (added) setNotice({ severity: 'success', text: 'Passkey added. Next time, sign in with it instead of a code.' });
+          }} />
+        </React.Suspense>
       )}
       <WhenOpened open={upgrade.open}>
         <UpgradeDialog open={upgrade.open} reason={upgrade.reason} onClose={() => setUpgrade({ ...upgrade, open: false })} />

@@ -4,7 +4,8 @@ import MenuItem from '@mui/material/MenuItem';
 import PedalBikeIcon from '@mui/icons-material/PedalBike';
 import { IAppMenuProps } from '../Header';
 import { useAppContext } from '../../../App';
-import { AddBikeModal, DeleteAccountDialog, DeleteBikeModal, EmailPrefsDialog, InstallHelpDialog, ReorderGarageModal, WhenOpened } from '../../../lazy';
+import { AddBikeModal, DeleteAccountDialog, DeleteBikeModal, EmailPrefsDialog, InstallHelpDialog, PasskeysDialog, ReorderGarageModal, WhenOpened } from '../../../lazy';
+import { passkeysSupported } from '../../../passkeys';
 import { promptInstall, useInstallOption } from '../../../pwa';
 
 export default function AppMenu({logout, onAccountDeleted, bikeList, addBikeOpen, setAddBikeOpen}: IAppMenuProps) {
@@ -25,6 +26,8 @@ export default function AppMenu({logout, onAccountDeleted, bikeList, addBikeOpen
     const [ installHelpOpen, setInstallHelpOpen ] = React.useState<boolean>(false);
     const [ emailPrefsOpen, setEmailPrefsOpen ] = React.useState<boolean>(false);
     const [ deleteAccountOpen, setDeleteAccountOpen ] = React.useState<boolean>(false);
+    const [ passkeysOpen, setPasskeysOpen ] = React.useState<boolean>(false);
+    const canPasskey = React.useMemo(() => passkeysSupported(), []);
     //'prompt' = the browser can install it, 'ios' = show Add to Home Screen steps, null = installed or not possible
     const installOption = useInstallOption();
     const open = Boolean(anchorEl);
@@ -93,11 +96,13 @@ export default function AppMenu({logout, onAccountDeleted, bikeList, addBikeOpen
             )}
             {/* account settings, set apart by a line above and below */}
             <MenuItem sx={{...menuItemStyle, borderTop: '1px solid var(--border)'}} onClick={() => { setAnchorEl(null); setEmailPrefsOpen(true);}}>Email preferences</MenuItem>
+            {canPasskey && <MenuItem sx={menuItemStyle} onClick={() => { setAnchorEl(null); setPasskeysOpen(true);}}>Passkeys</MenuItem>}
             <MenuItem sx={{...menuItemStyle, borderBottom: '1px solid var(--border)', color: 'error.main'}} onClick={() => { setAnchorEl(null); setDeleteAccountOpen(true);}}>Delete account</MenuItem>
             <MenuItem sx={menuItemStyle} onClick={() => { setAnchorEl(null); logout();}}>Logout</MenuItem>
         </Menu>
         <WhenOpened open={addBikeOpen}><AddBikeModal open={addBikeOpen} closeModal={handleModalClose} /></WhenOpened>
         <WhenOpened open={deleteBikeOpen}><DeleteBikeModal open={deleteBikeOpen} closeModal={() => setDeleteBikeOpen(false)} bikeList={bikeList} /></WhenOpened>
+        <WhenOpened open={passkeysOpen}><PasskeysDialog open={passkeysOpen} onClose={() => setPasskeysOpen(false)} /></WhenOpened>
         <WhenOpened open={emailPrefsOpen}><EmailPrefsDialog open={emailPrefsOpen} onClose={() => setEmailPrefsOpen(false)} /></WhenOpened>
         <WhenOpened open={deleteAccountOpen}>
           <DeleteAccountDialog open={deleteAccountOpen} onClose={() => setDeleteAccountOpen(false)}

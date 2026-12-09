@@ -9,7 +9,8 @@
 //      token revoke lands with card "Sign-in 3").
 //   3. One transaction: the bikes (their saved setups, ride notes, share links and garage positions
 //      go with them through ON DELETE CASCADE), leftover garage_order and shared_setup rows, unused
-//      email sign-in codes, then the app_user row (auth_identity goes with it).
+//      email sign-in codes, then the app_user row (auth_identity, passkeys and their unused
+//      challenges go with it through ON DELETE CASCADE, migration 013).
 //   4. Resend: the contact is removed. A failure is logged, not shown: the account is already gone.
 // "confirm" must be "delete" (the dialog makes the person type it). Deleting an account that's
 // already gone answers 200, so a retry after a dropped connection is harmless.

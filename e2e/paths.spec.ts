@@ -59,11 +59,15 @@ test.describe('signed out', () => {
     const sent: any[] = [];
     await page.route('**/test/addUser', async (route) => {
       const body = JSON.parse(route.request().postData() || '{}');
+      // passkey requests (the email field's autofill) go to the real Lambda
+      if (String(body.action || '').startsWith('passkey')) return route.continue();
       sent.push(body);
       if (body.action === 'requestCode') return route.fulfill({ status: 200, body: JSON.stringify({ sent: true }) });
       if (body.code === '111111') return route.fulfill({ status: 401, body: JSON.stringify({ error: 'Sign-in could not be verified' }) });
       return route.fulfill({ status: 200, body: JSON.stringify({ token: sessionToken(), isNew: false }) });
     });
+    // the one-time passkey offer after a code sign-in has its own tests (passkeys.spec.ts)
+    await page.addInitScript(() => localStorage.setItem('setupsbike.passkeyOffer', 'dismissed'));
     await page.goto('/?utm_source=sticker');
     await page.getByRole('link', { name: /clip in/i }).first().click();
     const dialog = page.getByRole('dialog');
@@ -360,7 +364,7 @@ test('delete account: the menu item, the type-"delete" guard, then signed out wi
   await expect(page.getByRole('menuitem', { name: 'Delete account' })).toBeVisible();
   const names = await items.allInnerTexts();
   // account settings sit together, after the app actions and before Logout
-  expect(names.slice(-3).map((n) => n.trim())).toEqual(['Email preferences', 'Delete account', 'Logout']);
+  expect(names.slice(-4).map((n) => n.trim())).toEqual(['Email preferences', 'Passkeys', 'Delete account', 'Logout']);
   await page.getByRole('menuitem', { name: 'Delete account' }).click();
   const dialog = page.getByRole('dialog');
   const del = dialog.getByRole('button', { name: 'Delete my account' });

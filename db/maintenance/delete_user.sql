@@ -11,7 +11,8 @@
 --
 -- Deletes, in order: the user's bikes (their saved setups, ride notes, share links and garage
 -- positions go with them through ON DELETE CASCADE), any leftover garage_order rows, the user's
--- share links, then the app_user row. If the account has a Stripe customer it refuses: cancel or
+-- share links, then the app_user row (its sign-in methods, passkeys and passkey challenges go with
+-- it through ON DELETE CASCADE). If the account has a Stripe customer it refuses: cancel or
 -- check the subscription in Stripe first, then pass -v force_stripe=1.
 -- Afterwards, if the address was synced to Resend, remove the contact there too (unsubscribed
 -- contacts can't be emailed anyway).
@@ -38,7 +39,8 @@ SELECT
   (SELECT count(*) FROM bike_setup s JOIN bike b USING (bike_id) WHERE b.app_user_id = :user) AS saved_setups,
   (SELECT count(*) FROM ride_note n JOIN bike b USING (bike_id) WHERE b.app_user_id = :user) AS ride_notes,
   (SELECT count(*) FROM shared_setup WHERE app_user_id = :user) AS share_links,
-  (SELECT count(*) FROM garage_order WHERE app_user_id = :user) AS garage_rows;
+  (SELECT count(*) FROM garage_order WHERE app_user_id = :user) AS garage_rows,
+  (SELECT count(*) FROM webauthn_credential WHERE app_user_id = :user) AS passkeys;
 
 SELECT EXISTS (SELECT 1 FROM app_user WHERE app_user_id = :user) AS user_exists,
        COALESCE((SELECT stripe_customer_id IS NOT NULL FROM app_user WHERE app_user_id = :user), false) AS has_stripe \gset

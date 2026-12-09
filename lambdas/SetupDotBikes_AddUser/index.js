@@ -14,6 +14,8 @@ const headers = {
 // Sign-in for every method: the provider modules in ./providers check the credential, and this
 // file finds or creates the account and issues the app token. See providers/index.js.
 const getProvider = require("./providers");
+// Passkeys sign straight in to an existing account, so they aren't a provider. See passkeys.js.
+const passkeys = require("./passkeys");
 const TOKEN_LIFETIME = "7d";
 
 const reply = (statusCode, body) => ({ statusCode, body: JSON.stringify(body), headers });
@@ -180,6 +182,22 @@ async function setName(client, query, secret) {
   return reply(200, { token: await appToken(res.rows[0], secret) });
 }
 
+// The signed-in user's id from an app token, or null.
+async function tokenUserId(token, secret) {
+  try {
+    const claims = (await (await jose).jwtVerify(String(token || ""), new TextEncoder().encode(secret))).payload;
+    return claims.app_user_id || null;
+  } catch {
+    return null;
+  }
+}
+
+const header = (event, name) => {
+  const h = event.headers || {};
+  const key = Object.keys(h).find((k) => k.toLowerCase() === name);
+  return key ? h[key] : null;
+};
+
 const clientIp = (event) => {
   const ctx = event.requestContext || {};
   return (ctx.identity && ctx.identity.sourceIp) || (ctx.http && ctx.http.sourceIp) || null;
@@ -202,6 +220,19 @@ exports.handler = async (event) => {
     try { body = event.body ? JSON.parse(event.body) : {}; } catch { body = {}; }
     const query = { ...(event.queryStringParameters || {}), ...(body && typeof body === "object" ? body : {}) };
     if (query.action === "setName") return await setName(client, query, secret);
+    if (passkeys.isPasskeyAction(query.action)) {
+      const userId = await tokenUserId(query.token, secret);
+      await client.connect();
+      const out = await passkeys.handle(query.action, query, {
+        store: passkeys.sqlStore(client),
+        ip: clientIp(event),
+        origin: header(event, "origin"),
+        cfg: passkeys.config(),
+        userId,
+        appToken: (u) => appToken(u, secret),
+      });
+      return reply(out.status, out.body);
+    }
 
     const provider = getProvider(query.provider || "google");
     if (!provider) return reply(400, { error: "Unknown sign-in method" });
