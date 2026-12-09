@@ -1,7 +1,7 @@
 <!DOCTYPE html>
-<!-- Source of public/index.html: scripts/build-landing.js fills in landing/head.js,
+<!-- Source of index.html (project root): scripts/build-landing.js fills in landing/head.js,
      landing/landing.css and landing/landing.html (npm start and npm run build do it first).
-     Edit this file, not public/index.html, which is generated and gitignored. -->
+     Edit this file, not index.html, which is generated and gitignored. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -12,12 +12,12 @@
     <meta name="description" content="Save tire pressure, fork and shock settings, tokens and named setups for every bike in your garage. Log how each ride felt and share a setup with a link." />
 
     <!-- Icons. Regenerate them with scripts/make-icons.py -->
-    <link rel="icon" href="%PUBLIC_URL%/favicon.ico" sizes="any" />
-    <link rel="apple-touch-icon" href="%PUBLIC_URL%/apple-touch-icon.png" />
-    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
 
     <!-- The header logo is the largest thing on screen: start fetching it before the app's JS runs -->
-    <link rel="preload" as="image" href="%PUBLIC_URL%/img/logos/setups-logo.svg" type="image/svg+xml" fetchpriority="high" />
+    <link rel="preload" as="image" href="/img/logos/setups-logo.svg" type="image/svg+xml" fetchpriority="high" />
 
     <!-- Open connections early to Google sign-in and the Setups.Bike API -->
     <link rel="preconnect" href="https://accounts.google.com" />
@@ -55,5 +55,6 @@
   <body>
     <div id="root"></div>
 <!--landing-->
+    <script type="module" src="/src/index.tsx"></script>
   </body>
 </html>

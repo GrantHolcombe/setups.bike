@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import SignInDialog from './SignInDialog';
 import NameDialog from './NameDialog';
@@ -13,14 +14,14 @@ const reply = (status: number, body: object) => Promise.resolve({ ok: status < 3
 let calls: any[] = [];
 const mockFetch = (...responses: Array<[number, object]>) => {
   calls = [];
-  global.fetch = jest.fn((url: any, init: any) => {
+  global.fetch = vi.fn((url: any, init: any) => {
     calls.push({ url: String(url), body: JSON.parse(init.body) });
     const [status, body] = responses.shift() || [500, {}];
     return reply(status, body);
   }) as any;
 };
 
-const props = () => ({ open: true, onClose: jest.fn(), onGoogle: jest.fn(), onSignedIn: jest.fn(), signupSource: { utm_source: 'sticker' } });
+const props = () => ({ open: true, onClose: vi.fn(), onGoogle: vi.fn(), onSignedIn: vi.fn(), signupSource: { utm_source: 'sticker' } });
 
 test('Sign in: Continue with Google closes the dialog and starts Google', () => {
   const p = props();
@@ -93,9 +94,9 @@ test('Sign in: too many codes shows the server message', async () => {
 });
 
 test('Name: saving returns the new token; blank first name is refused', async () => {
-  const onSaved = jest.fn();
+  const onSaved = vi.fn();
   mockFetch([200, { token: 'new-token' }]);
-  render(<NameDialog open token={TOKEN} onSaved={onSaved} onSkip={jest.fn()} />);
+  render(<NameDialog open token={TOKEN} onSaved={onSaved} onSkip={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(screen.getByText('Enter your first name.')).toBeTruthy();
   fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Casey' } });
@@ -106,7 +107,7 @@ test('Name: saving returns the new token; blank first name is refused', async ()
 
 describe('CodeInput: six boxes', () => {
   const setup = () => {
-    const onChange = jest.fn(); const onComplete = jest.fn();
+    const onChange = vi.fn(); const onComplete = vi.fn();
     render(<CodeInput onChange={onChange} onComplete={onComplete} />);
     return { onChange, onComplete };
   };
@@ -158,14 +159,14 @@ describe('CodeInput: six boxes', () => {
 
 describe('Sign in with a passkey', () => {
   const original = { pkc: (window as any).PublicKeyCredential, credentials: (navigator as any).credentials };
-  let get: jest.Mock;
+  let get: Mock;
   beforeEach(() => {
     // a browser with passkeys but no autofill suggestions, so only the button asks
     (window as any).PublicKeyCredential = Object.assign(function PublicKeyCredential() {}, {
       isConditionalMediationAvailable: async () => false,
     });
-    get = jest.fn();
-    Object.defineProperty(navigator, 'credentials', { value: { get, create: jest.fn() }, configurable: true });
+    get = vi.fn();
+    Object.defineProperty(navigator, 'credentials', { value: { get, create: vi.fn() }, configurable: true });
   });
   afterEach(() => {
     (window as any).PublicKeyCredential = original.pkc;
@@ -236,7 +237,7 @@ test('Sign in: autofill whose options call fails stays quiet (nobody asked yet)'
     isConditionalMediationAvailable: async () => true,
   });
   const creds = (navigator as any).credentials;
-  Object.defineProperty(navigator, 'credentials', { value: { get: jest.fn(), create: jest.fn() }, configurable: true });
+  Object.defineProperty(navigator, 'credentials', { value: { get: vi.fn(), create: vi.fn() }, configurable: true });
   try {
     mockFetch([429, { error: 'Too many sign-in attempts.' }]);
     render(<SignInDialog {...props()} />);

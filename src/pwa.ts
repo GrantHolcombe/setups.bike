@@ -29,10 +29,10 @@ const watchForWaiting = (reg: ServiceWorkerRegistration) => {
 
 // Registers the service worker in production builds only (the dev server doesn't build one).
 export function registerServiceWorker() {
-  if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
+  if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   window.addEventListener('load', () => {
     navigator.serviceWorker
-      .register(`${process.env.PUBLIC_URL}/service-worker.js`)
+      .register('/service-worker.js')
       .then((reg) => {
         watchForWaiting(reg);
         // check for a new version when the app comes back to the foreground

@@ -142,7 +142,7 @@ export type AppContent = {
 }
 export const AppContext = createContext<AppContent>({
   loading: true,
-  setLoading: (b) => { },
+  setLoading: () => { },
   token: "",
   refreshBikes: () =>{},
   refreshAccount: async () => undefined,
@@ -570,7 +570,7 @@ function App() {
             </Alert>
           )}
           <div className='cardWrapper'>
-            {bikes.map((e, i) => {
+            {bikes.map((e) => {
               return <BikeCard key={e.bike_id} thisBike={ e }/>
             })}
             {!isLoading && bikes.length === 0 && <Button className='swing ctaAdd' variant='contained' color='primary' onClick={() => setAddBikeOpen(true)}>Add a Bike</Button>}

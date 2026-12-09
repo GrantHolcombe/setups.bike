@@ -1,7 +1,7 @@
 # End-to-end tests
 
 Playwright drives the local app (`npm start`, localhost:3000) against the **live** API, Lambdas
-and Neon database, signed in as a dedicated test account. The Jest tests in `src/` mock the API,
+and Neon database, signed in as a dedicated test account. The Vitest tests in `src/` mock the API,
 so they can't catch a broken Lambda, a missing database grant or a bad env var. These can.
 
 | Spec | What it covers |

@@ -140,6 +140,6 @@ Every modal is an MUI `Dialog`. Don't use `Modal` with a hand-positioned `Box`.
 
 The signed-out landing page is plain HTML (`landing/landing.html`), built into `index.html` by
 `scripts/build-landing.js` before `npm start` and `npm run build`; edit `landing/`, never
-`public/index.html` (generated). Its prices and free bike limit come from
+the root `index.html` (generated). Its prices and free bike limit come from
 `legal/site.config.json`. Its "Clip In" links copy the contained gold MUI button in CSS
 (`.clipIn`), so keep the two in step if the button style changes.

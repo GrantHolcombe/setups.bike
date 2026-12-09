@@ -1,8 +1,7 @@
 /// <reference lib="webworker" />
-/* eslint-disable no-restricted-globals */
 
-// Setups.Bike service worker (Phase 3 PWA). The build (Create React App + Workbox) turns this
-// into build/service-worker.js and fills in self.__WB_MANIFEST with the app's hashed files.
+// Setups.Bike service worker (Phase 3 PWA). The build (Vite + vite-plugin-pwa, injectManifest)
+// turns this into build/service-worker.js and fills in self.__WB_MANIFEST with the app's hashed files.
 //
 // What it does:
 //  - Precaches the app shell (index.html, JS, CSS) so the app opens fast and opens offline.
@@ -25,8 +24,7 @@ precacheAndRoute(self.__WB_MANIFEST);
 
 // Opening the app (/, including shared links like /?s=<id>) gets the cached index.html.
 // Only "/" is handled: the legal pages and anything else are real files fetched normally.
-const PUBLIC_URL = process.env.PUBLIC_URL === '.' ? '' : process.env.PUBLIC_URL;
-registerRoute(new NavigationRoute(createHandlerBoundToURL(`${PUBLIC_URL}/index.html`), {
+registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), {
   allowlist: [/^\/$/, /^\/index\.html$/],
 }));
 

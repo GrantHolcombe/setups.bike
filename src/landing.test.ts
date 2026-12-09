@@ -54,7 +54,7 @@ describe('head script: landing or app before the first paint', () => {
 describe('syncLanding', () => {
   afterEach(() => { document.documentElement.className = ''; });
   test('toggles in-app and scrolls to the top when the landing comes back', () => {
-    const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     syncLanding(false);
     expect(document.documentElement.classList.contains('in-app')).toBe(true);
     expect(scrollTo).not.toHaveBeenCalled();
@@ -80,7 +80,7 @@ describe('Clip In links', () => {
   });
   test('a click on a [data-signin] link opens sign-in without following it', () => {
     document.body.innerHTML = '<a href="/?signin" data-signin><span>Clip In</span></a><a href="terms.html">Terms</a>';
-    const onSignIn = jest.fn();
+    const onSignIn = vi.fn();
     const stop = listenForSignIn(onSignIn);
     const click = (el: Element, init: MouseEventInit = {}) => {
       const e = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init });

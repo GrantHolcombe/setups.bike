@@ -1,4 +1,4 @@
-// Builds public/index.html from landing/index.template.html: inlines the head script
+// Builds index.html (project root, where Vite expects it) from landing/index.template.html: inlines the head script
 // (landing/head.js) and the page CSS (landing/landing.css), puts the static landing page
 // (landing/landing.html) after #root, and fills its {{key}} values from legal/site.config.json,
 // the same file the legal pages use. Runs before `npm start` and `npm run build`, after
@@ -28,7 +28,7 @@ const fragment = read('landing', 'landing.html').replace(/\{\{(\w+)\}\}/g, (matc
 // local links and images (href/src/srcset) must point at files in public/
 for (const [, attr, url] of fragment.matchAll(/\b(href|src|srcset)="([^"]*)"/g)) {
   if (/^(https?:|mailto:|#|\/?\?)/.test(url)) continue;
-  const file = url.replace(/^%PUBLIC_URL%\//, '').replace(/^\//, '').split(/[?#]/)[0];
+  const file = url.replace(/^\//, '').split(/[?#]/)[0];
   if (!fs.existsSync(path.join(publicDir, file))) fail(`landing.html ${attr}="${url}" points at public/${file}, which doesn't exist`);
 }
 
@@ -56,5 +56,5 @@ const html = template
 const leftover = html.match(/\{\{[^}]*\}\}/);
 if (leftover) fail(`index.html still has ${leftover[0]}`);
 
-fs.writeFileSync(path.join(publicDir, 'index.html'), html);
-console.log(`build-landing: wrote public/index.html (${Math.round(html.length / 1024)} KB)`);
+fs.writeFileSync(path.join(root, 'index.html'), html);
+console.log(`build-landing: wrote index.html (${Math.round(html.length / 1024)} KB)`);

@@ -32,7 +32,7 @@ const WelcomeMsg = ({welcomeProfile, hasBikes}: IWelcome) => {
 export default function Header({logout, onAccountDeleted, isAuth, profile, bikeList, addBikeOpen, setAddBikeOpen}: IAppMenuProps) {
     const headerBarStyle = {
         background: "goldenrod",
-        position: 'absolute' as 'absolute',
+        position: 'absolute' as const,
         top: 0,
         left: 0,
         width: '100%',
