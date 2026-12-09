@@ -27,6 +27,9 @@
 const crypto = require("crypto");
 
 const webauthn = import("@simplewebauthn/server"); // ES module: loaded once per cold start
+// If the import ever fails, only passkey actions fail (where it's awaited); without this the
+// unhandled rejection would crash the whole Lambda, Google and email sign-in included.
+webauthn.catch((err) => console.error("could not load @simplewebauthn/server:", err));
 
 const CHALLENGE_MINUTES = 5;
 const MAX_PASSKEYS = 10; // Grant, 2026-12-08
