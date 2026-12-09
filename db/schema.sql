@@ -2,9 +2,9 @@
 -- PostgreSQL database dump
 --
 
-\restrict E01vWfjF8Qj1MCKz63KCv7Wj60nfcjrbv2u7pBdfodgffLm4kbllJBlifY0kuro
+\restrict aCTRtZ5QvV7jXHwjqmCdkAbE6s20WFbEBQSWceqhlZgXfhVcGbkVUrSbYeLoN4K
 
--- Dumped from database version 18.7 (84da7d8)
+-- Dumped from database version 18.7 (1a43115)
 -- Dumped by pg_dump version 18.6
 
 SET statement_timeout = 0;
@@ -117,6 +117,7 @@ CREATE TABLE public.app_user (
     marketing_emails boolean,
     marketing_emails_changed_at timestamp with time zone,
     marketing_emails_source text,
+    webauthn_user_handle bytea,
     CONSTRAINT app_user_marketing_emails_source_check CHECK (((marketing_emails_source IS NULL) OR (marketing_emails_source = ANY (ARRAY['existing_user'::text, 'prompt'::text, 'settings'::text, 'resend'::text, 'bounce'::text, 'complaint'::text])))),
     CONSTRAINT app_user_plan_check CHECK ((plan = ANY (ARRAY['free'::text, 'pro'::text]))),
     CONSTRAINT app_user_plan_interval_check CHECK (((plan_interval IS NULL) OR (plan_interval = ANY (ARRAY['month'::text, 'year'::text])))),
@@ -141,6 +142,7 @@ ALTER TABLE ONLY public.app_user ALTER COLUMN signup_ref SET (pg_attver=40294976
 ALTER TABLE ONLY public.app_user ALTER COLUMN marketing_emails SET (pg_attver=43688696);
 ALTER TABLE ONLY public.app_user ALTER COLUMN marketing_emails_changed_at SET (pg_attver=43689152);
 ALTER TABLE ONLY public.app_user ALTER COLUMN marketing_emails_source SET (pg_attver=43689616);
+ALTER TABLE ONLY public.app_user ALTER COLUMN webauthn_user_handle SET (pg_attver=54613352);
 
 
 --
@@ -433,6 +435,91 @@ ALTER TABLE ONLY public.stripe_event ALTER COLUMN received_at SET (pg_attver=319
 
 
 --
+-- Name: webauthn_challenge; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.webauthn_challenge (
+    webauthn_challenge_id bigint NOT NULL,
+    challenge text NOT NULL,
+    purpose text NOT NULL,
+    app_user_id bigint,
+    request_ip text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    consumed_at timestamp with time zone,
+    CONSTRAINT webauthn_challenge_purpose_check CHECK ((purpose = ANY (ARRAY['register'::text, 'signin'::text]))),
+    CONSTRAINT webauthn_challenge_user_check CHECK (((purpose = 'register'::text) = (app_user_id IS NOT NULL)))
+);
+ALTER TABLE ONLY public.webauthn_challenge ALTER COLUMN webauthn_challenge_id SET (pg_attver=54664576);
+ALTER TABLE ONLY public.webauthn_challenge ALTER COLUMN challenge SET (pg_attver=54664576);
+ALTER TABLE ONLY public.webauthn_challenge ALTER COLUMN purpose SET (pg_attver=54664576);
+ALTER TABLE ONLY public.webauthn_challenge ALTER COLUMN app_user_id SET (pg_attver=54664576);
+ALTER TABLE ONLY public.webauthn_challenge ALTER COLUMN request_ip SET (pg_attver=54664576);
+ALTER TABLE ONLY public.webauthn_challenge ALTER COLUMN created_at SET (pg_attver=54664576);
+ALTER TABLE ONLY public.webauthn_challenge ALTER COLUMN expires_at SET (pg_attver=54664576);
+ALTER TABLE ONLY public.webauthn_challenge ALTER COLUMN consumed_at SET (pg_attver=54664576);
+
+
+--
+-- Name: webauthn_challenge_webauthn_challenge_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.webauthn_challenge ALTER COLUMN webauthn_challenge_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.webauthn_challenge_webauthn_challenge_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: webauthn_credential; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.webauthn_credential (
+    webauthn_credential_id bigint NOT NULL,
+    app_user_id bigint NOT NULL,
+    credential_id text NOT NULL,
+    public_key bytea NOT NULL,
+    sign_count bigint DEFAULT 0 NOT NULL,
+    transports text[] DEFAULT '{}'::text[] NOT NULL,
+    aaguid text,
+    backed_up boolean DEFAULT false NOT NULL,
+    name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_used_at timestamp with time zone,
+    CONSTRAINT webauthn_credential_name_check CHECK (((char_length(name) >= 1) AND (char_length(name) <= 60)))
+);
+ALTER TABLE ONLY public.webauthn_credential ALTER COLUMN webauthn_credential_id SET (pg_attver=54622224);
+ALTER TABLE ONLY public.webauthn_credential ALTER COLUMN app_user_id SET (pg_attver=54622224);
+ALTER TABLE ONLY public.webauthn_credential ALTER COLUMN credential_id SET (pg_attver=54622224);
+ALTER TABLE ONLY public.webauthn_credential ALTER COLUMN public_key SET (pg_attver=54622224);
+ALTER TABLE ONLY public.webauthn_credential ALTER COLUMN sign_count SET (pg_attver=54622224);
+ALTER TABLE ONLY public.webauthn_credential ALTER COLUMN transports SET (pg_attver=54622224);
+ALTER TABLE ONLY public.webauthn_credential ALTER COLUMN aaguid SET (pg_attver=54622224);
+ALTER TABLE ONLY public.webauthn_credential ALTER COLUMN backed_up SET (pg_attver=54622224);
+ALTER TABLE ONLY public.webauthn_credential ALTER COLUMN name SET (pg_attver=54622224);
+ALTER TABLE ONLY public.webauthn_credential ALTER COLUMN created_at SET (pg_attver=54622224);
+ALTER TABLE ONLY public.webauthn_credential ALTER COLUMN last_used_at SET (pg_attver=54622224);
+
+
+--
+-- Name: webauthn_credential_webauthn_credential_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+ALTER TABLE public.webauthn_credential ALTER COLUMN webauthn_credential_id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME public.webauthn_credential_webauthn_credential_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: app_user app_user_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -529,6 +616,45 @@ ALTER TABLE ONLY public.stripe_event
 
 
 --
+-- Name: webauthn_challenge webauthn_challenge_challenge_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webauthn_challenge
+    ADD CONSTRAINT webauthn_challenge_challenge_key UNIQUE (challenge);
+
+
+--
+-- Name: webauthn_challenge webauthn_challenge_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webauthn_challenge
+    ADD CONSTRAINT webauthn_challenge_pkey PRIMARY KEY (webauthn_challenge_id);
+
+
+--
+-- Name: webauthn_credential webauthn_credential_credential_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webauthn_credential
+    ADD CONSTRAINT webauthn_credential_credential_id_key UNIQUE (credential_id);
+
+
+--
+-- Name: webauthn_credential webauthn_credential_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webauthn_credential
+    ADD CONSTRAINT webauthn_credential_pkey PRIMARY KEY (webauthn_credential_id);
+
+
+--
+-- Name: app_user_webauthn_user_handle_key; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX app_user_webauthn_user_handle_key ON public.app_user USING btree (webauthn_user_handle) WHERE (webauthn_user_handle IS NOT NULL);
+
+
+--
 -- Name: auth_identity_provider_subject_key; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -575,6 +701,27 @@ CREATE INDEX ride_note_by_bike ON public.ride_note USING btree (bike_id, ride_da
 --
 
 CREATE INDEX shared_setup_by_owner ON public.shared_setup USING btree (app_user_id, created_at DESC);
+
+
+--
+-- Name: webauthn_challenge_created_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX webauthn_challenge_created_idx ON public.webauthn_challenge USING btree (created_at);
+
+
+--
+-- Name: webauthn_challenge_ip_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX webauthn_challenge_ip_idx ON public.webauthn_challenge USING btree (request_ip, created_at);
+
+
+--
+-- Name: webauthn_credential_user_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX webauthn_credential_user_idx ON public.webauthn_credential USING btree (app_user_id);
 
 
 --
@@ -657,8 +804,24 @@ ALTER TABLE ONLY public.shared_setup
 
 
 --
+-- Name: webauthn_challenge webauthn_challenge_app_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webauthn_challenge
+    ADD CONSTRAINT webauthn_challenge_app_user_id_fkey FOREIGN KEY (app_user_id) REFERENCES public.app_user(app_user_id) ON DELETE CASCADE;
+
+
+--
+-- Name: webauthn_credential webauthn_credential_app_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.webauthn_credential
+    ADD CONSTRAINT webauthn_credential_app_user_id_fkey FOREIGN KEY (app_user_id) REFERENCES public.app_user(app_user_id) ON DELETE CASCADE;
+
+
+--
 -- PostgreSQL database dump complete
 --
 
-\unrestrict E01vWfjF8Qj1MCKz63KCv7Wj60nfcjrbv2u7pBdfodgffLm4kbllJBlifY0kuro
+\unrestrict aCTRtZ5QvV7jXHwjqmCdkAbE6s20WFbEBQSWceqhlZgXfhVcGbkVUrSbYeLoN4K
 

@@ -30,7 +30,7 @@ Then update the table notes below if the meaning of anything changed.
 ## Diagram
 
 <!-- GENERATED:START (npm run db:diagram) -->
-_Generated from `db/schema.sql`. 9 tables, 9 foreign keys._
+_Generated from `db/schema.sql`. 11 tables, 11 foreign keys._
 
 ```mermaid
 erDiagram
@@ -43,6 +43,8 @@ erDiagram
   bike ||--o{ ride_note : "bike_id (on delete cascade)"
   app_user ||--o{ shared_setup : "app_user_id (on delete cascade)"
   bike ||--o{ shared_setup : "bike_id (on delete cascade)"
+  app_user |o--o{ webauthn_challenge : "app_user_id (on delete cascade)"
+  app_user ||--o{ webauthn_credential : "app_user_id (on delete cascade)"
   bike {
     bigint bike_id PK
     integer front_tire "nullable"
@@ -92,6 +94,7 @@ erDiagram
     boolean marketing_emails "nullable"
     timestamptz marketing_emails_changed_at "nullable"
     text marketing_emails_source "nullable"
+    bytea webauthn_user_handle "nullable"
   }
   auth_identity {
     bigint auth_identity_id PK
@@ -174,12 +177,36 @@ erDiagram
     text event_type
     timestamptz received_at
   }
+  webauthn_challenge {
+    bigint webauthn_challenge_id PK
+    text challenge UK
+    text purpose
+    bigint app_user_id FK "nullable"
+    text request_ip "nullable"
+    timestamptz created_at
+    timestamptz expires_at
+    timestamptz consumed_at "nullable"
+  }
+  webauthn_credential {
+    bigint webauthn_credential_id PK
+    bigint app_user_id FK
+    text credential_id UK
+    bytea public_key
+    bigint sign_count
+    text__ transports
+    text aaguid "nullable"
+    boolean backed_up
+    text name
+    timestamptz created_at
+    timestamptz last_used_at "nullable"
+  }
 ```
 
 **Triggers**
 - `insert_garage_order_after_add_bike`: after insert on `bike`, runs `insert_garage_order()`
 
 **Extra indexes** (besides primary keys and unique constraints)
+- `app_user_webauthn_user_handle_key` on `app_user` (webauthn_user_handle) WHERE (webauthn_user_handle IS NOT NULL), unique
 - `auth_identity_provider_subject_key` on `auth_identity` (provider, provider_subject) WHERE (provider_subject IS NOT NULL), unique
 - `auth_identity_user_provider_key` on `auth_identity` (app_user_id, provider), unique
 - `bike_setup_name_per_bike` on `bike_setup` (bike_id, lower(btrim((name)::text))), unique
@@ -187,6 +214,9 @@ erDiagram
 - `email_login_code_ip_idx` on `email_login_code` (request_ip, created_at)
 - `ride_note_by_bike` on `ride_note` (bike_id, ride_date DESC, ride_note_id DESC)
 - `shared_setup_by_owner` on `shared_setup` (app_user_id, created_at DESC)
+- `webauthn_challenge_created_idx` on `webauthn_challenge` (created_at)
+- `webauthn_challenge_ip_idx` on `webauthn_challenge` (request_ip, created_at)
+- `webauthn_credential_user_idx` on `webauthn_credential` (app_user_id)
 <!-- GENERATED:END -->
 
 ## Tables
