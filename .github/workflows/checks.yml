@@ -26,6 +26,28 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npm run build
-      # addUser's passkey tests (a software authenticator against @simplewebauthn/server)
-      - run: npm ci --no-audit --no-fund && npm test
-        working-directory: lambdas/SetupDotBikes_AddUser
+
+  # Every Lambda: install from its lockfile, check index.js and each dependency load the way the
+  # Lambda runtime loads them (scripts/lambda-smoke-load.cjs), and run its tests if it has any
+  # (addUser's passkey tests). Catches a broken lockfile or a dependency fix that breaks a Lambda,
+  # e.g. from a Dependabot security PR. Lambdas still deploy by hand after merging.
+  lambdas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # the Lambda runtime (nodejs24.x), not the site's .nvmrc
+      - name: Install, load-check and test each Lambda
+        run: |
+          set -e
+          for dir in lambdas/*/; do
+            [ -f "$dir/package.json" ] || continue
+            echo "::group::$dir"
+            (cd "$dir" && npm ci --no-audit --no-fund --loglevel=error && node ../../scripts/lambda-smoke-load.cjs)
+            if node -e "process.exit(require('./$dir/package.json').scripts?.test ? 0 : 1)"; then
+              (cd "$dir" && npm test)
+            fi
+            echo "::endgroup::"
+          done
