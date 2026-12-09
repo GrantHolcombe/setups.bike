@@ -311,6 +311,27 @@ Cutover is one manual run first, then I delete the old pipeline, and only then d
 manual deploy first and deleting the pipeline before turning on push deploys means nothing ever
 deploys twice. The approval step for deploys stays as it is.
 
+## 2026-12-08: Passkey sign-in, scoped to existing accounts
+
+**Situation:** Riders sign in with Google or a 6-digit email code. Passkeys (Face ID, fingerprint,
+screen lock) are faster and can't be phished, but they add a new credential type to secure, and
+the first Lambda with an ES-module crypto dependency.
+
+**Decision:** A passkey only signs in to an account that already exists: you sign in once with
+Google or a code, then add one. The app offers it once right after that sign-in (in v1, not
+later), and the menu can always add more, up to 10 per account. Each challenge is single-use and
+expires in 5 minutes, every query is scoped to the signed-in user, and passkeys are deleted with
+the account. The server takes its relying-party ID from an allowlist of origins, so the one live
+Lambda serves both setups.bike and localhost for the end-to-end tests. Rolled out as a canary:
+migration dry run first, a published rollback version of the old Lambda, then the code, with the
+library import guarded so a failure there can't take Google or email sign-in down with it.
+
+**Why:** Keeping account creation on Google and email avoids a second way to make duplicate
+accounts and keeps recovery simple (lose the phone, sign in with a code). Offering it at the
+moment someone just proved who they are gets the most passkeys made. The cap and single-use
+challenges bound what a stolen session could do, and the canary steps meant a bad deploy could be
+rolled back in one click.
+
 ---
 
 *Adding a line:* add an entry whenever I choose between approaches, overrule or redirect the
