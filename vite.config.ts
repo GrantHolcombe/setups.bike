@@ -26,7 +26,12 @@ export default defineConfig({
   ],
   server: { port: 3000, strictPort: true },
   preview: { port: 3000, strictPort: true },
-  build: { outDir: 'build' },
+  build: {
+    outDir: 'build',
+    // Older iPhones too (Grant, 2026-12-09): Vite's old "modules" baseline instead of its newer
+    // default (Safari 16.4+), so iOS 14 and 15 still run the app. CSS follows the same targets.
+    target: ['es2020', 'safari14', 'chrome87', 'firefox78', 'edge88'],
+  },
   test: {
     environment: 'jsdom',
     globals: true,

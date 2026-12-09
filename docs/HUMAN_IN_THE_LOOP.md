@@ -348,12 +348,15 @@ same source file with the same precache list (index.html, JS, CSS). Before mergi
 test installs the live CRA build in a browser, swaps in the Vite build at the same address, and
 checks the update notice appears, Reload switches bundles, and the app still opens offline. Tests
 moved from Jest to Vitest, and ESLint now runs in CI (CRA used to run it inside the build).
+I chose to keep older iPhones working: Vite's default build targets Safari 16.4 and up, which
+would show riders on iOS 14 and 15 a blank page, so the build targets Safari 14 / Chrome 87
+instead, at a cost of about 3 KB.
 
 **Why:** Keeping the outside the same meant the deploy workflow, the end-to-end tests, the Google
 sign-in dev client and the passkey origins needed no changes, so the PR is only about the build.
 The update test turns the one risk that tests and a preview can't show (what happens to phones
 that already have the app) into a check that runs before the merge. Result: open alerts went from
-187 to 4 moderate build-time ones, and the first-load bundle got about 7% smaller.
+187 to 4 moderate build-time ones, and the first-load bundle still got about 6% smaller.
 
 ---
 

@@ -28,7 +28,8 @@ export function LoadingOverlay({ visible }: { visible: boolean }) {
   if (!visible) return null;
   return (
     <div role='status' aria-live='polite' style={{
-      position: 'fixed', inset: 0, zIndex: 1400, background: 'rgba(0, 0, 0, 0.5)',
+      // top/right/bottom/left, not inset: Safari 14.0 doesn't support inset
+      position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, zIndex: 1400, background: 'rgba(0, 0, 0, 0.5)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       <Spinner size={80} />
