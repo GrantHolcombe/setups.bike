@@ -1,0 +1,26 @@
+# Dependabot: security fixes only, grouped into one pull request per package manager.
+# Routine version bumps are off (open-pull-requests-limit: 0 applies to version updates; security
+# updates still open). Nothing merges automatically: test locally and bundle with the next deploy,
+# since a merge that changes the root package files deploys the site. A fix under lambdas/ is
+# only live after that Lambda is uploaded again (lambdas/README.md, "After a dependency fix").
+version: 2
+updates:
+  - package-ecosystem: npm
+    # the site (root package-lock.json) and every Lambda (each has its own lockfile)
+    directories: ["/", "/lambdas/*"]
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # The actions used by the workflows (checkout, setup-node, configure-aws-credentials)
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 0
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]

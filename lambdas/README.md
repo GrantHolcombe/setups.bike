@@ -43,6 +43,15 @@ aws lambda update-function-code --region us-west-1 --function-name SetupsDotBike
 ```
 Before deploying, publish a version (`aws lambda publish-version`) so you can roll back.
 
+## After a dependency fix (Dependabot)
+Dependabot opens one grouped pull request for security fixes (`.github/dependabot.yml`). PR checks
+install every Lambda from its lockfile, load its `index.js` and each dependency
+(`scripts/lambda-smoke-load.cjs`) and run any tests, so a fix that breaks a Lambda fails the PR.
+**Merging does not deploy Lambdas.** After merging, for each folder under `lambdas/` the PR
+changed: publish a version (rollback point), upload the new zip as above, then check its logs and a
+real call. In the PR, list which Lambdas changed and tick each one once it's deployed. Root-only
+changes deploy the site on merge as usual.
+
 Zips uploaded to `s3://codepipeline-us-west-1-708924771225/lambda-deploys/` (the presigned-URL
 deploy path) are deleted automatically after 7 days by the bucket's lifecycle rule
 `expire-lambda-deploy-zips` (added 2026-11-19). Lambda keeps its own copy of each version.
