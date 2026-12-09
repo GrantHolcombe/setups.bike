@@ -170,7 +170,11 @@ test('the email field offers passkeys in autofill, and stops asking once a code 
     const log: { mediation?: string; ended?: string }[] = [];
     (window as any).passkeyRequests = log;
     Object.defineProperty(PublicKeyCredential, 'isConditionalMediationAvailable', { value: async () => true });
+    // only passkey requests: Google's sign-in script makes its own FedCM ({ identity }) request
+    // on logout (googleLogout -> disableAutoSelect), which goes through untouched
+    const realGet = navigator.credentials.get.bind(navigator.credentials);
     navigator.credentials.get = (options?: CredentialRequestOptions) => {
+      if (!options?.publicKey) return realGet(options);
       const entry: { mediation?: string; ended?: string } = { mediation: options?.mediation };
       log.push(entry);
       return new Promise((_, reject) => options?.signal?.addEventListener('abort', () => {
