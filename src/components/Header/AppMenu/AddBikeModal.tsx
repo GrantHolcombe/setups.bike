@@ -50,10 +50,10 @@ export default function AddBikeModal({ open, closeModal }: IAppMenuProps) {
                     Add a steed to the stable!
                 </Typography>
                 <TextField autoFocus fullWidth autoComplete='off' id='bikeBrand' label='Brand' variant='standard'
-                    inputProps={{ maxLength: 255 }} sx={{ mb: 1 }} value={newBike.brand} onKeyDown={submitOnEnter}
+                    slotProps={{ htmlInput: { maxLength: 255 } }} sx={{ mb: 1 }} value={newBike.brand} onKeyDown={submitOnEnter}
                     onChange={(e) => setNewBike((b) => ({ ...b, brand: e.target.value }))} />
                 <TextField fullWidth autoComplete='off' id='bikeModel' label='Model' variant='standard'
-                    inputProps={{ maxLength: 255 }} value={newBike.model} onKeyDown={submitOnEnter}
+                    slotProps={{ htmlInput: { maxLength: 255 } }} value={newBike.model} onKeyDown={submitOnEnter}
                     helperText={valid ? ' ' : 'Enter a brand and model to save'}
                     onChange={(e) => setNewBike((b) => ({ ...b, model: e.target.value }))} />
             </DialogContent>

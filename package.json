@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "dependencies": {
-    "@emotion/react": "^11.13.0",
-    "@emotion/styled": "^11.13.0",
-    "@mui/icons-material": "^5.16.5",
-    "@mui/material": "^5.16.5",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.6.0",
     "@react-oauth/google": "^0.12.1",
     "jwt-decode": "^4.0.0",
     "react": "^18.3.1",
@@ -54,6 +54,7 @@
     "vitest": "^5.1.2"
   },
   "overrides": {
+    "react-is": "^18.3.1",
     "glob": "^14.0.9",
     "filelist": {
       "minimatch": "^11.0.12"

@@ -26,6 +26,16 @@ npm run e2e:report   # opens the HTML report (traces and screenshots of any fail
 
 Run it before batching a site deploy, and after any Lambda, env var or database change.
 
+### Screenshots for upgrades
+
+`e2e/visual.capture.ts` saves every screen (light and dark, desktop and phone) as PNGs, for before/after checks on library upgrades. It adds two throwaway E2E Test bikes, walks the app, removes them, and fails on any console warning. It never compares images itself.
+
+```powershell
+$env:SHOTS_DIR = "C:/temp/shots/before"; npx playwright test -c playwright.visual.config.ts
+```
+
+Run it on main, again on the upgrade branch with `after`, then diff the two folders.
+
 ## The test account
 
 - A separate Google account, comped to Pro (`db/maintenance/comp_user.sql`), so Pro features run.

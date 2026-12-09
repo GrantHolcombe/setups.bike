@@ -3,7 +3,7 @@ import {
   Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, TextField, Typography,
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/EditOutlined';
-import DeleteIcon from '@mui/icons-material/DeleteOutline';
+import DeleteIcon from '@mui/icons-material/DeleteOutlined';
 import KeyIcon from '@mui/icons-material/KeyOutlined';
 import { useAppContext } from '../../../App';
 import Spinner from '../../Spinner';
@@ -127,7 +127,7 @@ function RenameDialog({ passkey, onClose, onSaved }: { passkey: IPasskey | null;
       <DialogContent>
         <Box component='form' noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
           <TextField variant='standard' fullWidth autoFocus label='Name' value={name} disabled={busy}
-            onChange={(e) => setName(e.target.value)} inputProps={{ maxLength: 60 }}
+            onChange={(e) => setName(e.target.value)} slotProps={{ htmlInput: { maxLength: 60 } }}
             helperText={valid ? ' ' : 'Give it a name'} />
         </Box>
         {error && <Alert severity='error' sx={{ mt: 2 }}>{error}</Alert>}

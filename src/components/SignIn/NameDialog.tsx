@@ -40,9 +40,9 @@ export default function NameDialog({ open, token, onSaved, onSkip }: INameDialog
             What should we call you?
           </Typography>
           <TextField fullWidth autoFocus label='First name' autoComplete='given-name' value={first}
-            onChange={(e) => setFirst(e.target.value)} disabled={busy} sx={{ mb: 2 }} inputProps={{ maxLength: 100 }} />
+            onChange={(e) => setFirst(e.target.value)} disabled={busy} sx={{ mb: 2 }} slotProps={{ htmlInput: { maxLength: 100 } }} />
           <TextField fullWidth label='Last name (optional)' autoComplete='family-name' value={last}
-            onChange={(e) => setLast(e.target.value)} disabled={busy} inputProps={{ maxLength: 100 }} />
+            onChange={(e) => setLast(e.target.value)} disabled={busy} slotProps={{ htmlInput: { maxLength: 100 } }} />
           {error && <Alert severity='error' sx={{ mt: 2 }}>{error}</Alert>}
         </DialogContent>
         <DialogActions>

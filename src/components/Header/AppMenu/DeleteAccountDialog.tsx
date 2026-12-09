@@ -63,7 +63,7 @@ export default function DeleteAccountDialog({ open, onClose, onDeleted, bikeCoun
           </Typography>
           <TextField fullWidth autoFocus label='Type "delete" to confirm' value={typed} disabled={busy}
             onChange={(e) => setTyped(e.target.value)} autoComplete='off'
-            inputProps={{ autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false }} />
+            slotProps={{ htmlInput: { autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } }} />
           {error && <Alert severity='error' sx={{ mt: 2 }}>{error}</Alert>}
         </DialogContent>
         <DialogActions>

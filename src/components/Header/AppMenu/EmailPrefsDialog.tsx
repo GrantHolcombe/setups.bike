@@ -40,7 +40,7 @@ export default function EmailPrefsDialog({ open, onClose }: { open: boolean; onC
           link, and account emails (like Pro receipts) aren't affected.
         </Typography>
         <FormControlLabel
-          control={<Switch checked={on} disabled={busy} inputProps={{ role: 'switch' }} onChange={(e) => change(e.target.checked)} />}
+          control={<Switch checked={on} disabled={busy} slotProps={{ input: { role: 'switch' } }} onChange={(e) => change(e.target.checked)} />}
           label='News and offers by email'
         />
         {error && <Alert severity='error' sx={{ mt: 2 }}>{error}</Alert>}
