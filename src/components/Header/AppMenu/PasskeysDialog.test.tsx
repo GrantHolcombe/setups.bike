@@ -3,15 +3,15 @@ import { AppContext, AppContent } from '../../../App';
 import PasskeysDialog from './PasskeysDialog';
 
 const ctx = (): AppContent => ({
-  loading: false, setLoading: jest.fn(), token: 'tok', refreshBikes: jest.fn(), account: undefined,
-  refreshAccount: jest.fn(), openUpgrade: jest.fn(), manageBilling: jest.fn(), setups: [], refreshSetups: jest.fn(),
-  shares: [], refreshShares: jest.fn(),
+  loading: false, setLoading: vi.fn(), token: 'tok', refreshBikes: vi.fn(), account: undefined,
+  refreshAccount: vi.fn(), openUpgrade: vi.fn(), manageBilling: vi.fn(), setups: [], refreshSetups: vi.fn(),
+  shares: [], refreshShares: vi.fn(),
 });
 
 let calls: any[] = [];
 const mockFetch = (...responses: Array<[number, object]>) => {
   calls = [];
-  global.fetch = jest.fn((url: any, init: any) => {
+  global.fetch = vi.fn((url: any, init: any) => {
     calls.push(JSON.parse(init.body));
     const [status, body] = responses.shift() || [500, {}];
     return Promise.resolve({ ok: status < 300, status, json: () => Promise.resolve(body) } as Response);
@@ -19,7 +19,7 @@ const mockFetch = (...responses: Array<[number, object]>) => {
 };
 
 const PHONE = { id: '7', name: 'iPhone (Safari)', createdAt: '2026-12-01T10:00:00Z', lastUsedAt: null, backedUp: true };
-const open = () => render(<AppContext.Provider value={ctx()}><PasskeysDialog open onClose={jest.fn()} /></AppContext.Provider>);
+const open = () => render(<AppContext.Provider value={ctx()}><PasskeysDialog open onClose={vi.fn()} /></AppContext.Provider>);
 
 test('Passkeys: lists them, renames one, and removes it after confirming', async () => {
   mockFetch([200, { passkeys: [PHONE] }], [200, { passkey: { ...PHONE, name: 'Trail phone' } }], [200, { removed: true }]);

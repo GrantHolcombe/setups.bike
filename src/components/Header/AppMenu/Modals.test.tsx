@@ -7,11 +7,11 @@ import DeleteAccountDialog from './DeleteAccountDialog';
 
 
 const ctx = (): AppContent => ({
-  loading: false, setLoading: jest.fn(), token: 'tok', refreshBikes: jest.fn(), account: undefined,
-  refreshAccount: jest.fn(), openUpgrade: jest.fn(), manageBilling: jest.fn(), setups: [], refreshSetups: jest.fn(),
-  shares: [], refreshShares: jest.fn(),
+  loading: false, setLoading: vi.fn(), token: 'tok', refreshBikes: vi.fn(), account: undefined,
+  refreshAccount: vi.fn(), openUpgrade: vi.fn(), manageBilling: vi.fn(), setups: [], refreshSetups: vi.fn(),
+  shares: [], refreshShares: vi.fn(),
 });
-const withCtx = (ui: JSX.Element) => render(<AppContext.Provider value={ctx()}>{ui}</AppContext.Provider>);
+const withCtx = (ui: React.ReactElement) => render(<AppContext.Provider value={ctx()}>{ui}</AppContext.Provider>);
 const bikes: any[] = [
   { bike_id: 1, brand: 'Giant', model: 'Trance', garage_order: 1 },
   { bike_id: 2, brand: 'Specialized', model: 'P.4', garage_order: 2 },
@@ -19,7 +19,7 @@ const bikes: any[] = [
 ];
 
 test('Add a bike: Save waits for both brand and model', () => {
-  withCtx(<AddBikeModal open closeModal={jest.fn()} />);
+  withCtx(<AddBikeModal open closeModal={vi.fn()} />);
   expect(screen.getByRole('heading', { name: 'Add a bike' })).toBeTruthy();
   const save = screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
   expect(save.disabled).toBe(true);
@@ -30,7 +30,7 @@ test('Add a bike: Save waits for both brand and model', () => {
 });
 
 test('Retire bikes: the red button counts the bikes picked', () => {
-  withCtx(<DeleteBikeModal open closeModal={jest.fn()} bikeList={bikes} />);
+  withCtx(<DeleteBikeModal open closeModal={vi.fn()} bikeList={bikes} />);
   expect((screen.getByRole('button', { name: 'Remove bike' }) as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(screen.getByLabelText('Giant Trance'));
   fireEvent.click(screen.getByLabelText('Santa Cruz Nomad'));
@@ -40,7 +40,7 @@ test('Retire bikes: the red button counts the bikes picked', () => {
 });
 
 test('Reorder garage: labelled up/down buttons, ends disabled, Save after a move', () => {
-  withCtx(<ReorderGarageModal open closeModal={jest.fn()} bikeList={bikes} />);
+  withCtx(<ReorderGarageModal open closeModal={vi.fn()} bikeList={bikes} />);
   const up = (name: string) => screen.getByRole('button', { name: `Move ${name} up` }) as HTMLButtonElement;
   const down = (name: string) => screen.getByRole('button', { name: `Move ${name} down` }) as HTMLButtonElement;
   expect(up('Giant Trance').disabled).toBe(true);
@@ -59,7 +59,7 @@ describe('Delete account', () => {
   const proCtx = (): AppContent => ({ ...ctx(), account: { plan: 'pro', planSource: 'stripe', planStatus: 'active' } as any });
 
   test('the red button stays off until "delete" is typed (any case, extra spaces ok)', () => {
-    withCtx(<DeleteAccountDialog open onClose={jest.fn()} onDeleted={jest.fn()} bikeCount={3} />);
+    withCtx(<DeleteAccountDialog open onClose={vi.fn()} onDeleted={vi.fn()} bikeCount={3} />);
     expect(screen.getByRole('heading', { name: 'Delete your account?' })).toBeTruthy();
     expect(screen.getByText('All 3 bikes and their settings')).toBeTruthy();
     const del = screen.getByRole('button', { name: 'Delete my account' }) as HTMLButtonElement;
@@ -77,21 +77,21 @@ describe('Delete account', () => {
   });
 
   test('a paid Pro user is told the subscription is cancelled without a refund', () => {
-    render(<AppContext.Provider value={proCtx()}><DeleteAccountDialog open onClose={jest.fn()} onDeleted={jest.fn()} bikeCount={1} /></AppContext.Provider>);
+    render(<AppContext.Provider value={proCtx()}><DeleteAccountDialog open onClose={vi.fn()} onDeleted={vi.fn()} bikeCount={1} /></AppContext.Provider>);
     expect(screen.getByText(/subscription is cancelled right away/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Refund Policy' })).toBeTruthy();
     expect(screen.getByText('Your bike and its settings')).toBeTruthy();
   });
 
   test('confirming calls deleteAccount, then onDeleted; a failure keeps the dialog with the message', async () => {
-    const onDeleted = jest.fn();
+    const onDeleted = vi.fn();
     const calls: any[] = [];
     let status = 500;
-    global.fetch = jest.fn((url: any, init: any) => {
+    global.fetch = vi.fn((url: any, init: any) => {
       calls.push({ url: String(url), body: JSON.parse(init.body) });
       return Promise.resolve({ ok: status < 300, status, json: () => Promise.resolve(status < 300 ? { deleted: true } : { error: 'Server said no' }) } as Response);
     }) as any;
-    withCtx(<DeleteAccountDialog open onClose={jest.fn()} onDeleted={onDeleted} bikeCount={2} />);
+    withCtx(<DeleteAccountDialog open onClose={vi.fn()} onDeleted={onDeleted} bikeCount={2} />);
     fireEvent.change(screen.getByLabelText('Type "delete" to confirm'), { target: { value: 'delete' } });
     fireEvent.click(screen.getByRole('button', { name: 'Delete my account' }));
     await screen.findByText('Server said no');

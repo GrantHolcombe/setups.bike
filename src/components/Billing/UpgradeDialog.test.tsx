@@ -3,15 +3,15 @@ import { AppContext, AppContent } from '../../App';
 import UpgradeDialog from './UpgradeDialog';
 
 const ctx: AppContent = {
-  loading: false, setLoading: jest.fn(), token: 'tok', refreshBikes: jest.fn(),
+  loading: false, setLoading: vi.fn(), token: 'tok', refreshBikes: vi.fn(),
   account: { plan: 'free', billingEnabled: true, bikeLimit: 3 } as any,
-  refreshAccount: jest.fn(), openUpgrade: jest.fn(), manageBilling: jest.fn(),
-  setups: [], refreshSetups: jest.fn(), shares: [], refreshShares: jest.fn(async () => {}),
+  refreshAccount: vi.fn(), openUpgrade: vi.fn(), manageBilling: vi.fn(),
+  setups: [], refreshSetups: vi.fn(), shares: [], refreshShares: vi.fn(async () => {}),
 };
 
 // California's automatic renewal law: the terms are clear and conspicuous, next to the button.
 test('the renewal terms are full-size text right before the plan buttons', () => {
-  render(<AppContext.Provider value={ctx}><UpgradeDialog open reason='menu' onClose={jest.fn()} /></AppContext.Provider>);
+  render(<AppContext.Provider value={ctx}><UpgradeDialog open reason='menu' onClose={vi.fn()} /></AppContext.Provider>);
   const terms = screen.getByTestId('renewal-terms');
   expect(terms).toHaveTextContent('every year at $24 on the yearly plan');
   expect(terms).toHaveTextContent('every month at $2.99 on the monthly plan');

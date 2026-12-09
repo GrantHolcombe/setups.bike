@@ -40,7 +40,7 @@ test('desktop Chrome offers Install App once the browser allows it, and uses its
   render(<Probe />);
   expect(screen.getByTestId('opt').textContent).toBe('null');
   const event: any = new Event('beforeinstallprompt');
-  event.prompt = jest.fn(async () => {});
+  event.prompt = vi.fn(async () => {});
   event.userChoice = Promise.resolve({ outcome: 'accepted' });
   act(() => { window.dispatchEvent(event); });
   expect(screen.getByTestId('opt').textContent).toBe('prompt');
@@ -52,7 +52,7 @@ test('desktop Chrome offers Install App once the browser allows it, and uses its
 });
 
 test('the iOS help explains Share > Add to Home Screen', () => {
-  const onClose = jest.fn();
+  const onClose = vi.fn();
   render(<InstallHelpDialog open onClose={onClose} />);
   expect(screen.getByText('Add to Home Screen')).toBeTruthy();
   fireEvent.click(screen.getByText('Got it'));

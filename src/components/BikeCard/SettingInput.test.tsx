@@ -3,8 +3,8 @@ import SettingInput from './SettingInput';
 import SusMenu from './SusMenu';
 
 const setup = (value: number) => {
-  const onChange = jest.fn();
-  const onCommit = jest.fn();
+  const onChange = vi.fn();
+  const onCommit = vi.fn();
   render(<SettingInput name='front_tire' value={value} onChange={onChange} onCommit={onCommit} />);
   return { input: screen.getByRole('spinbutton') as HTMLInputElement, onChange, onCommit };
 };
@@ -81,8 +81,8 @@ describe('SusMenu (compression / rebound cog)', () => {
   const bike: any = { front_sus_comp_count: 2, front_sus_comp_1: 4, front_sus_comp_2: 6 };
 
   const renderMenu = () => {
-    const setBikeVal = jest.fn();
-    const saveBike = jest.fn();
+    const setBikeVal = vi.fn();
+    const saveBike = vi.fn();
     render(<SusMenu bikeDetail={bike} detail='front_sus_comp_' setBikeVal={setBikeVal} saveBike={saveBike} />);
     fireEvent.click(screen.getByRole('button', { name: 'Compression adjusters' }));
     return { setBikeVal, saveBike };
@@ -93,7 +93,6 @@ describe('SusMenu (compression / rebound cog)', () => {
     const menu = screen.getByRole('menu');
     expect(within(menu).getByText('Dual')).toBeTruthy();
     // MUI closes the menu on a backdrop click; the backdrop has no role to query by
-    // eslint-disable-next-line testing-library/no-node-access
     fireEvent.click(document.querySelector('.MuiBackdrop-root')!);
     expect(setBikeVal).not.toHaveBeenCalled();
     expect(saveBike).not.toHaveBeenCalled();
@@ -114,7 +113,7 @@ describe('SusMenu (compression / rebound cog)', () => {
   });
 
   test('shows two inputs for Dual', () => {
-    render(<SusMenu bikeDetail={bike} detail='front_sus_comp_' setBikeVal={jest.fn()} saveBike={jest.fn()} />);
+    render(<SusMenu bikeDetail={bike} detail='front_sus_comp_' setBikeVal={vi.fn()} saveBike={vi.fn()} />);
     expect(screen.getAllByRole('spinbutton')).toHaveLength(2);
   });
 });

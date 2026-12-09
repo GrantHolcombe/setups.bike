@@ -38,8 +38,8 @@ env:
   AWS_REGION: us-west-1
   # Not a secret. Trust policy: infra/github-deploy-trust-policy.json (main of this repo only).
   ROLE_ARN: arn:aws:iam::550363918681:role/setupsbike-github-deploy
-  # Skip source maps: faster builds, and the site doesn't publish a readable copy of the source.
-  GENERATE_SOURCEMAP: 'false'
+  # (Vite doesn't make source maps for production builds, so the site doesn't publish a readable
+  # copy of the source.)
 
 jobs:
   deploy:

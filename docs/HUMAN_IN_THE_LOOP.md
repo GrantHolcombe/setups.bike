@@ -332,6 +332,29 @@ moment someone just proved who they are gets the most passkeys made. The cap and
 challenges bound what a stolen session could do, and the canary steps meant a bad deploy could be
 rolled back in one click.
 
+
+## 2026-12-09: Create React App to Vite, gated on a service worker update test
+
+**Situation:** Dependabot's first scan found 223 alerts. 36 came from an unused firebase package
+(removed the same day); the other 187 came from Create React App, which the React team deprecated
+in 2025 and which also pinned TypeScript to 4.9. The risk in moving off it is the home-screen app:
+installed copies run from a service worker, and a broken handover can leave riders on an old
+version with no way to update.
+
+**Decision:** Move to Vite, but keep everything outside the build the same: output in `build/`,
+dev server on :3000, `npm start`, and the service worker at `/service-worker.js` with our own
+registration and "new version" notice. The service worker is built by vite-plugin-pwa from the
+same source file with the same precache list (index.html, JS, CSS). Before merging, a scripted
+test installs the live CRA build in a browser, swaps in the Vite build at the same address, and
+checks the update notice appears, Reload switches bundles, and the app still opens offline. Tests
+moved from Jest to Vitest, and ESLint now runs in CI (CRA used to run it inside the build).
+
+**Why:** Keeping the outside the same meant the deploy workflow, the end-to-end tests, the Google
+sign-in dev client and the passkey origins needed no changes, so the PR is only about the build.
+The update test turns the one risk that tests and a preview can't show (what happens to phones
+that already have the app) into a check that runs before the merge. Result: open alerts went from
+187 to 4 moderate build-time ones, and the first-load bundle got about 7% smaller.
+
 ---
 
 *Adding a line:* add an entry whenever I choose between approaches, overrule or redirect the

@@ -232,7 +232,7 @@ export async function addPasskey(token: string): Promise<IPasskey | null> {
     credential = (await navigator.credentials.create({ publicKey: creationOptions(json) })) as PublicKeyCredential | null;
   } catch (e) {
     if (wasCancelled(e)) return null;
-    throw new Error(passkeyMessage(e));
+    throw new Error(passkeyMessage(e), { cause: e });
   }
   if (!credential) return null;
   return (await post<{ passkey: IPasskey }>(
@@ -263,7 +263,7 @@ export async function signInWithPasskey(opts: { conditional?: boolean; signal?: 
     })) as PublicKeyCredential | null;
   } catch (e) {
     if (wasCancelled(e)) return null;
-    throw new Error(passkeyMessage(e));
+    throw new Error(passkeyMessage(e), { cause: e });
   }
   if (!credential) return null;
   try {

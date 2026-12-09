@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor, cleanup } from '@testing-library/react';
 import { AppContext, AppContent } from '../../App';
 import BikeCard from './BikeCard';
 import { SAVE_DELAY_MS, SAVED_SHOWN_MS } from './useBikeSaver';
@@ -11,30 +11,32 @@ const bike: any = {
 };
 
 const ctx = (): AppContent => ({
-  loading: false, setLoading: jest.fn(), token: 'tok', refreshBikes: jest.fn(),
-  account: { plan: 'free', billingEnabled: true } as any, refreshAccount: jest.fn(), openUpgrade: jest.fn(),
-  manageBilling: jest.fn(), setups: [], refreshSetups: jest.fn(), shares: [], refreshShares: jest.fn(),
+  loading: false, setLoading: vi.fn(), token: 'tok', refreshBikes: vi.fn(),
+  account: { plan: 'free', billingEnabled: true } as any, refreshAccount: vi.fn(), openUpgrade: vi.fn(),
+  manageBilling: vi.fn(), setups: [], refreshSetups: vi.fn(), shares: [], refreshShares: vi.fn(),
 });
 
 let calls: string[] = [];
 let failNext = 0;
 beforeEach(() => {
-  jest.useFakeTimers();
+  vi.useFakeTimers();
   calls = [];
   failNext = 0;
-  (global as any).fetch = jest.fn(async (url: string) => {
+  (global as any).fetch = vi.fn(async (url: string) => {
     calls.push(url);
     if (failNext > 0) { failNext--; return { ok: false, status: 500, json: async () => ({}) }; }
     return { ok: true, status: 200, json: async () => ({}) };
   });
 });
-afterEach(() => { jest.useRealTimers(); delete (global as any).fetch; });
+// unmount first: a card flushes pending saves with fetch when it unmounts (Vitest runs this hook
+// before Testing Library's own cleanup, Jest ran it after)
+afterEach(() => { cleanup(); vi.useRealTimers(); delete (global as any).fetch; });
 
 const params = (url: string) => Object.fromEntries(new URL(url).searchParams);
 // run the save timer, then let the (mocked) request resolve
 const settle = async () => {
   await act(async () => {
-    jest.advanceTimersByTime(SAVE_DELAY_MS + 50);
+    vi.advanceTimersByTime(SAVE_DELAY_MS + 50);
     for (let i = 0; i < 10; i++) await Promise.resolve();
   });
 };
@@ -62,7 +64,7 @@ test('"Saved" goes away after a moment', async () => {
   fireEvent.click(screen.getAllByLabelText('Add a token')[0]);
   await settle();
   expect(screen.getByText('Saved')).toBeTruthy();
-  await act(async () => { jest.advanceTimersByTime(SAVED_SHOWN_MS + 50); });
+  await act(async () => { vi.advanceTimersByTime(SAVED_SHOWN_MS + 50); });
   expect(screen.queryByText('Saved')).toBeNull();
 });
 
@@ -81,7 +83,7 @@ test('an error stays up until retried', async () => {
   fireEvent.click(screen.getAllByLabelText('Add a token')[0]);
   await settle();
   fireEvent.focus(screen.getAllByRole('spinbutton')[0]);
-  await act(async () => { jest.advanceTimersByTime(SAVED_SHOWN_MS * 3); });
+  await act(async () => { vi.advanceTimersByTime(SAVED_SHOWN_MS * 3); });
   expect(screen.getByText(/Couldn't save/)).toBeTruthy();
 });
 
