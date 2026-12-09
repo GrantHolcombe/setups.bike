@@ -152,7 +152,7 @@ export default function SignInDialog({ open, onClose, onGoogle, onSignedIn, sign
             <Divider sx={{ my: 2, color: 'text.secondary', fontSize: '0.875rem' }}>or</Divider>
             <Box component='form' noValidate onSubmit={(e) => { e.preventDefault(); send(); }}>
               <TextField fullWidth label='Email' type='email' autoComplete={canPasskey ? 'email webauthn' : 'email'} value={email}
-                onChange={(e) => setEmail(e.target.value)} disabled={busy} inputProps={{ inputMode: 'email' }} />
+                onChange={(e) => setEmail(e.target.value)} disabled={busy} slotProps={{ htmlInput: { inputMode: 'email' } }} />
               <Button fullWidth type='submit' variant='contained' sx={{ mt: 2 }} disabled={busy}>
                 Email me a code
               </Button>

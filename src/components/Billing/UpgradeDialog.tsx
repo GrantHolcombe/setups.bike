@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { Dialog, DialogTitle, DialogContent, DialogActions, Button, Typography, Alert } from '@mui/material';
-import { CheckCircleOutline } from '@mui/icons-material';
+import { CheckCircleOutlined } from '@mui/icons-material';
 import { useAppContext } from '../../App';
 import { BillingInterval, PRICES, renewalTerms, startCheckout } from '../../billing';
 
@@ -54,7 +54,7 @@ export default function UpgradeDialog({ open, reason, onClose }: IUpgradeDialogP
         )}
         {FEATURES.map((f) => (
           <Typography key={f} variant='body2' sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5 }}>
-            <CheckCircleOutline fontSize='small' sx={{ color: 'var(--gold-text)' }} /> {f}
+            <CheckCircleOutlined fontSize='small' sx={{ color: 'var(--gold-text)' }} /> {f}
           </Typography>
         ))}
         {error && <Alert severity='error' sx={{ mt: 2 }}>{error}</Alert>}

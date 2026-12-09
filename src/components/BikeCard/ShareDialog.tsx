@@ -2,7 +2,7 @@ import * as React from 'react';
 import {
   Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, TextField, Tooltip, Typography,
 } from '@mui/material';
-import { ContentCopy, DeleteOutline, IosShare } from '@mui/icons-material';
+import { ContentCopy, DeleteOutlined, IosShare } from '@mui/icons-material';
 import { IBike, useAppContext } from '../../App';
 import { createShare, revokeShare, shareUrl } from '../../shares';
 
@@ -67,13 +67,13 @@ export default function ShareDialog({ bike, beforeChange, open, onClose }: IShar
 
   const linkRow = (id: string, detail?: string) => (
     <div key={id} className='shareRow'>
-      <TextField size='small' fullWidth value={shareUrl(id)} InputProps={{ readOnly: true }}
+      <TextField size='small' fullWidth value={shareUrl(id)} slotProps={{ input: { readOnly: true } }}
         onFocus={(e) => e.target.select()} helperText={copied === id ? 'Copied' : detail || ' '} />
       <Tooltip title='Copy link'><IconButton onClick={() => copy(id)}><ContentCopy fontSize='small' /></IconButton></Tooltip>
       {typeof navigator.share === 'function' && (
         <Tooltip title='Share'><IconButton onClick={() => nativeShare(id)}><IosShare fontSize='small' /></IconButton></Tooltip>
       )}
-      <Tooltip title='Remove link'><IconButton onClick={() => revoke(id)}><DeleteOutline fontSize='small' /></IconButton></Tooltip>
+      <Tooltip title='Remove link'><IconButton onClick={() => revoke(id)}><DeleteOutlined fontSize='small' /></IconButton></Tooltip>
     </div>
   );
 

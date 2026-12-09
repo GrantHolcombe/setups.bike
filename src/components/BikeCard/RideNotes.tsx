@@ -66,9 +66,9 @@ export function RideLogDialog({ bike, beforeChange, open, editing, onClose, onSa
             ? 'The settings saved with this ride stay as they were.'
             : `Saves with ${bike.brand} ${bike.model}'s current settings.`}
         </Typography>
-        <TextField type='date' label='Ride date' variant='standard' fullWidth InputLabelProps={{ shrink: true }}
-          inputProps={{ max: localToday() }} value={f.rideDate} onChange={(e) => set({ rideDate: e.target.value })} sx={{ mb: 2 }} />
-        <TextField label='Trail or place' variant='standard' fullWidth inputProps={{ maxLength: 80 }}
+        <TextField type='date' label='Ride date' variant='standard' fullWidth
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: localToday() } }} value={f.rideDate} onChange={(e) => set({ rideDate: e.target.value })} sx={{ mb: 2 }} />
+        <TextField label='Trail or place' variant='standard' fullWidth slotProps={{ htmlInput: { maxLength: 80 } }}
           value={f.trail} onChange={(e) => set({ trail: e.target.value })} sx={{ mb: 2 }} />
         <Typography variant='caption' component='div' sx={{ color: 'text.secondary', mb: 0.5 }}>Conditions</Typography>
         <div className='rideChips'>
@@ -81,7 +81,7 @@ export function RideLogDialog({ bike, beforeChange, open, editing, onClose, onSa
         <Typography variant='caption' component='div' sx={{ color: 'text.secondary', mt: 2 }}>How did it ride?</Typography>
         <Rating value={f.rating} onChange={(_e, v) => set({ rating: v })} />
         <TextField label='Notes' variant='standard' fullWidth multiline minRows={2} maxRows={8}
-          inputProps={{ maxLength: 2000 }} value={f.note} onChange={(e) => set({ note: e.target.value })}
+          slotProps={{ htmlInput: { maxLength: 2000 } }} value={f.note} onChange={(e) => set({ note: e.target.value })}
           placeholder='Fork felt harsh on roots, try one click less compression' sx={{ mt: 2 }} />
         {error && <Alert severity='error' sx={{ mt: 2 }}>{error}</Alert>}
       </DialogContent>

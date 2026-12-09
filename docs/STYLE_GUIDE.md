@@ -1,6 +1,6 @@
 # Setups.Bike style guide
 
-How the app looks and behaves, so new screens match the existing ones. React + MUI v5, with
+How the app looks and behaves, so new screens match the existing ones. React + MUI v9, with
 color tokens in [`landing/landing.css`](../landing/landing.css) (inlined into index.html, so they apply before the JS loads) and the MUI theme in
 [`src/App.tsx`](../src/App.tsx) (`makeTheme`). When you add a new pattern, add it here.
 
@@ -104,8 +104,8 @@ Every modal is an MUI `Dialog`. Don't use `Modal` with a hand-positioned `Box`.
 ## Inputs
 
 - Bike settings use `SettingInput` (digits only, 0–99999, clears a 0 on focus, restores on blur).
-- Dialog fields use `TextField variant='standard'`, with `inputProps={{ maxLength }}` matching the
-  database column.
+- Dialog fields use `TextField variant='standard'`, with `slotProps={{ htmlInput: { maxLength } }}` matching the
+  database column. (MUI 9 moved `inputProps`, `InputProps` and `InputLabelProps` into `slotProps`.)
 - Selections with a few fixed options are chips (ride conditions), not dropdowns.
 
 ## Feedback

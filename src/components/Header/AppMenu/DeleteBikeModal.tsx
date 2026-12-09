@@ -2,7 +2,7 @@ import * as React from 'react';
 import {
     Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, FormGroup, Typography,
 } from '@mui/material';
-import { Delete, DeleteOutline } from '@mui/icons-material';
+import { Delete, DeleteOutlined } from '@mui/icons-material';
 import { useAppContext, IBike } from '../../../App';
 
 interface IDeleteBikesProps {
@@ -50,7 +50,7 @@ export default function DeleteBikeModal({ open, closeModal, bikeList }: IDeleteB
                             <FormControlLabel key={b.bike_id} label={`${b.brand} ${b.model}`}
                                 sx={{ color: checked ? 'error.main' : 'inherit' }}
                                 control={<Checkbox checked={checked} onChange={() => toggle(b.bike_id)}
-                                    icon={<DeleteOutline />} checkedIcon={<Delete />} color='error' />} />
+                                    icon={<DeleteOutlined />} checkedIcon={<Delete />} color='error' />} />
                         );
                     })}
                 </FormGroup>

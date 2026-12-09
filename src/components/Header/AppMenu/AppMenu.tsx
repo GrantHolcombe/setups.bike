@@ -72,9 +72,9 @@ export default function AppMenu({logout, onAccountDeleted, bikeList, addBikeOpen
               horizontal: 'right',
             }}
             onClose={() => setAnchorEl(null)}
-            MenuListProps={{
+            slotProps={{ list: {
             'aria-labelledby': 'basic-button',
-            }}
+            } }}
         >
             <MenuItem sx={menuItemStyle} onClick={() => { setAnchorEl(null); addBike();}}>Add a New Bike</MenuItem>
             <MenuItem sx={menuItemStyle} disabled={bikeList !== undefined && bikeList?.length < 2} onClick={() => { setAnchorEl(null); setReorderGarageOpen(true);}}>Reorder Bike's in Garage</MenuItem>

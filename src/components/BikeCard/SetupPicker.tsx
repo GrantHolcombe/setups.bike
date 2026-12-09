@@ -115,7 +115,7 @@ export default function SetupPicker({ bike, beforeChange }: ISetupPickerProps) {
               Saves {bike.brand} {bike.model}'s current settings under this name.
             </Typography>
           )}
-          <TextField autoFocus fullWidth variant='standard' label='Setup name' inputProps={{ maxLength: 40 }}
+          <TextField autoFocus fullWidth variant='standard' label='Setup name' slotProps={{ htmlInput: { maxLength: 40 } }}
             value={nameDialog?.value ?? ''} error={!!nameDialog?.error} helperText={nameDialog?.error || ' '}
             onChange={(e) => nameDialog && setNameDialog({ ...nameDialog, value: e.target.value, error: undefined })}
             onKeyDown={(e) => { if (e.key === 'Enter') submitName(); }} />
