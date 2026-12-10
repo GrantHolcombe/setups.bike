@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict aCTRtZ5QvV7jXHwjqmCdkAbE6s20WFbEBQSWceqhlZgXfhVcGbkVUrSbYeLoN4K
+\restrict ubbjc7dIsCLZ2x8A7vFXI7eiG5vGRp60JztRbNcPZMRadzkOQqGa0bqJQYdI00Q
 
 -- Dumped from database version 18.7 (1a43115)
 -- Dumped by pg_dump version 18.6
@@ -447,6 +447,7 @@ CREATE TABLE public.webauthn_challenge (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     expires_at timestamp with time zone NOT NULL,
     consumed_at timestamp with time zone,
+    rp_id text,
     CONSTRAINT webauthn_challenge_purpose_check CHECK ((purpose = ANY (ARRAY['register'::text, 'signin'::text]))),
     CONSTRAINT webauthn_challenge_user_check CHECK (((purpose = 'register'::text) = (app_user_id IS NOT NULL)))
 );
@@ -458,6 +459,7 @@ ALTER TABLE ONLY public.webauthn_challenge ALTER COLUMN request_ip SET (pg_attve
 ALTER TABLE ONLY public.webauthn_challenge ALTER COLUMN created_at SET (pg_attver=54664576);
 ALTER TABLE ONLY public.webauthn_challenge ALTER COLUMN expires_at SET (pg_attver=54664576);
 ALTER TABLE ONLY public.webauthn_challenge ALTER COLUMN consumed_at SET (pg_attver=54664576);
+ALTER TABLE ONLY public.webauthn_challenge ALTER COLUMN rp_id SET (pg_attver=58126984);
 
 
 --
@@ -823,5 +825,5 @@ ALTER TABLE ONLY public.webauthn_credential
 -- PostgreSQL database dump complete
 --
 
-\unrestrict aCTRtZ5QvV7jXHwjqmCdkAbE6s20WFbEBQSWceqhlZgXfhVcGbkVUrSbYeLoN4K
+\unrestrict ubbjc7dIsCLZ2x8A7vFXI7eiG5vGRp60JztRbNcPZMRadzkOQqGa0bqJQYdI00Q
 

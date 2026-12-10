@@ -186,6 +186,7 @@ erDiagram
     timestamptz created_at
     timestamptz expires_at
     timestamptz consumed_at "nullable"
+    text rp_id "nullable"
   }
   webauthn_credential {
     bigint webauthn_credential_id PK
