@@ -263,6 +263,10 @@ export async function signInWithPasskey(opts: { conditional?: boolean; signal?: 
     })) as PublicKeyCredential | null;
   } catch (e) {
     if (wasCancelled(e)) return null;
+    // The autofill request fails on its own where the browser can't list passkeys (no
+    // authenticator, an older browser). Nobody picked one, so there's nothing to tell them; the
+    // button and the email code still work. Once a passkey is picked, errors below still show.
+    if (opts.conditional) { console.info('Passkey autofill unavailable:', e); return null; }
     throw new Error(passkeyMessage(e), { cause: e });
   }
   if (!credential) return null;
