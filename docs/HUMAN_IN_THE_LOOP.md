@@ -358,6 +358,25 @@ The update test turns the one risk that tests and a preview can't show (what hap
 that already have the app) into a check that runs before the merge. Result: open alerts went from
 187 to 4 moderate build-time ones, and the first-load bundle still got about 6% smaller.
 
+## 2026-12-09: React 19, accepting a bigger first load
+
+**Situation:** After the Vite and MUI 9 upgrades, React 18 was the last old major. The plan
+expected React 19 to come out slightly smaller. It came out bigger: first-load JavaScript went from
+142 to 165 KB gzipped (+16%), almost all of it React 19's own renderer, not a build mistake.
+
+**Decision:** I accepted the size to stay on supported React, after checking it was real and
+the upgrade changed nothing else. Two safety nets from earlier work did the checking. The
+end-to-end tests fail on any new browser console warning, and they caught one React 19 adds
+(the logo's lowercase `fetchpriority` attribute), which became a one-line fix. A screenshot pass
+of every screen, light and dark, phone and desktop, before and after, came back 82 of 88
+byte-identical. One remaining difference looked like a new passkey error in the sign-in dialog;
+running the same check against the old version showed it there too, so it didn't hold up the
+upgrade and became a separate fix.
+
+**Why:** Staying on an unsupported framework version costs more over time (library majors drop
+it, fixes stop) than 23 KB on first load, which the service worker caches after the first visit.
+The guard and the screenshot pass are what made the call quick: the risk was measured, not guessed.
+
 ---
 
 *Adding a line:* add an entry whenever I choose between approaches, overrule or redirect the
