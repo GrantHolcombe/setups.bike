@@ -8,10 +8,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+// @ts-expect-error: plain JS, no types
+import { landingBoot } from './landing/vite-plugin.mjs';
 
 export default defineConfig({
   plugins: [
     react(),
+    landingBoot(), // the landing page paints before the app loads (landing/boot.js)
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
