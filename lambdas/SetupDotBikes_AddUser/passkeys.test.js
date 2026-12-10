@@ -85,11 +85,11 @@ function memoryStore() {
     creds: [],
     nextId: 1,
     async cleanup() {},
-    async signinOptionsLastHour(ip) {
-      return s.challenges.filter((c) => c.purpose === "signin" && c.ip === ip).length;
+    async signinOptionsLastHour(ip, rpID) {
+      return s.challenges.filter((c) => c.purpose === "signin" && c.ip === ip && c.rpID === rpID).length;
     },
-    async newChallenge(challenge, purpose, userId, ip) {
-      s.challenges.push({ challenge, purpose, userId, ip, expires: Date.now() + 5 * 60_000, consumed: false });
+    async newChallenge(challenge, purpose, userId, ip, rpID) {
+      s.challenges.push({ challenge, purpose, userId, ip, rpID, expires: Date.now() + 5 * 60_000, consumed: false });
     },
     async takeChallenge(challenge, purpose, userId) {
       const c = s.challenges.find((x) => x.challenge === challenge && x.purpose === purpose &&
@@ -278,6 +278,17 @@ test("sign-in options are rate limited per IP", async () => {
   for (let i = 0; i < 60; i++) assert.equal((await t.run("passkeySignInOptions")).status, 200);
   assert.equal((await t.run("passkeySignInOptions")).status, 429);
   assert.equal((await t.run("passkeySignInOptions", {}, { ip: "198.51.100.1" })).status, 200);
+});
+
+test("localhost test runs don't use up the live site's sign-in allowance", async () => {
+  const t = setup();
+  const local = { origin: "http://localhost:3000" };
+  for (let i = 0; i < 60; i++) assert.equal((await t.run("passkeySignInOptions", {}, local)).status, 200);
+  assert.equal((await t.run("passkeySignInOptions", {}, local)).status, 429);
+  // same IP on the live site: its own 60
+  assert.equal((await t.run("passkeySignInOptions")).status, 200);
+  // an origin that isn't listed gets no allowance at all
+  assert.equal((await t.run("passkeySignInOptions", {}, { origin: "https://evil.example" })).status, 400);
 });
 
 test("at most 10 passkeys per account", async () => {

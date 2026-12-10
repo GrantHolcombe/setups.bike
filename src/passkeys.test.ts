@@ -1,6 +1,6 @@
 import {
   creationOptions, credentialJson, deviceName, dismissOffer, fromBase64url, offerDismissed, passkeyMessage,
-  requestOptions, toBase64url, unlockName, wasCancelled,
+  requestOptions, signInWithPasskey, toBase64url, unlockName, wasCancelled,
 } from './passkeys';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
@@ -119,5 +119,25 @@ describe('the offer', () => {
     expect(offerDismissed()).toBe(false);
     dismissOffer();
     expect(offerDismissed()).toBe(true);
+  });
+});
+
+describe('signInWithPasskey when the browser refuses', () => {
+  const notSupported = new DOMException("Resident credentials or empty 'allowCredentials' lists are not supported at this time.", 'NotSupportedError');
+  beforeEach(() => {
+    (global as any).fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ challenge: 'AQID', rpId: 'setups.bike' }) }));
+    Object.defineProperty(navigator, 'credentials', { configurable: true, value: { get: vi.fn(async () => { throw notSupported; }) } });
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    delete (global as any).fetch;
+    delete (navigator as any).credentials;
+    vi.restoreAllMocks();
+  });
+  it('stays quiet for the email field autofill, which nobody asked for', async () => {
+    await expect(signInWithPasskey({ conditional: true })).resolves.toBeNull();
+  });
+  it('still reports it when the button was pressed', async () => {
+    await expect(signInWithPasskey()).rejects.toThrow(/not supported/);
   });
 });
