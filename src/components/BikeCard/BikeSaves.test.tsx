@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, act, cleanup } from '@testing-library/react';
 import { AppContext, AppContent } from '../../App';
 import BikeCard from './BikeCard';
 import { SAVE_DELAY_MS, SAVED_SHOWN_MS } from './useBikeSaver';
@@ -39,6 +39,11 @@ const settle = async () => {
     vi.advanceTimersByTime(SAVE_DELAY_MS + 50);
     for (let i = 0; i < 10; i++) await Promise.resolve();
   });
+};
+// let a request that went out at once (Retry) resolve. Not waitFor/findBy: their polling timer is
+// faked here, and under React 19 the update only lands inside act, so they never saw it.
+const flush = async () => {
+  await act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); });
 };
 const renderCard = () => render(<AppContext.Provider value={ctx()}><BikeCard thisBike={bike} /></AppContext.Provider>);
 
@@ -115,7 +120,8 @@ test('a failed save shows Retry and keeps the change', async () => {
   await settle();
   expect(screen.getByText(/Couldn't save/)).toBeTruthy();
   fireEvent.click(screen.getByText('Retry'));
-  expect(await screen.findByText('Saved')).toBeTruthy();
+  await flush();
+  expect(screen.getByText('Saved')).toBeTruthy();
   expect(calls).toHaveLength(2);
   expect(params(calls[1])).toMatchObject({ front_tokens: '1' });
 });
@@ -133,7 +139,8 @@ test('the field whose save failed is outlined until a save works', async () => {
   expect(fork.getAttribute('aria-invalid')).toBe('true');
   expect(tire.className).not.toContain('saveFailed');
   fireEvent.click(screen.getByText('Retry'));
-  await waitFor(() => expect(fork.className).not.toContain('saveFailed'));
+  await flush();
+  expect(fork.className).not.toContain('saveFailed');
 });
 
 test('a failed token save outlines the token counter', async () => {
