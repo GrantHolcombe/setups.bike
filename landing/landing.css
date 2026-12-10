@@ -46,6 +46,10 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
   background: var(--bg);
   color: var(--text);
 }
@@ -61,7 +65,9 @@ a {
 
 /* Mobile: no pinch or double-tap zoom, and the page never slides sideways. touch-action allows
    only vertical scrolling (iPhone Safari ignores user-scalable=no in the viewport tag, but honors
-   this). Inputs stay at 16px so iOS doesn't auto-zoom when one is focused. */
+   this). Inputs stay at 16px so iOS doesn't auto-zoom when one is focused.
+   overflow is clip, not just hidden: a hidden overflow can still be scrolled (the token coins stick
+   out past the right edge), clip can't. Older browsers ignore that line and keep hidden. */
 html, body {
   touch-action: pan-y;
   overflow-x: hidden;
@@ -174,8 +180,10 @@ html, body {
 
 .landingShot img {
   display: block;
-  width: 100%;
-  max-width: 300px;
+  /* a set width, not 100% of a box that is as wide as the image: that is 0 until the image
+     loads, and the page jumps */
+  width: 300px;
+  max-width: 100%;
   height: auto;
   border-radius: 8px;
   box-shadow: var(--shadow);

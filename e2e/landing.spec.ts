@@ -68,13 +68,16 @@ test.describe('signed out', () => {
   });
 });
 
-// Held back JS: checks what the first paint shows, then lets the app load
+// Held back JS: checks what the first paint shows, then lets the app load.
+// The app's script is /src/index.tsx on the dev server and /assets/*.js in a build.
 async function holdBackAppJs(page: Page, check: () => Promise<void>) {
   let release!: () => void;
   const held = new Promise<void>((r) => { release = r; });
-  await page.route('**/static/js/**', async (route) => { await held; await route.continue(); });
+  let caught = 0;
+  await page.route(/\/(src\/index\.tsx|assets\/[^/]+\.js)/, async (route) => { caught++; await held; await route.continue(); });
   try {
     await check();
+    expect(caught, 'the app script was held back').toBeGreaterThan(0);
   } finally {
     release();
     await page.unrouteAll({ behavior: 'ignoreErrors' });

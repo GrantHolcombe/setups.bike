@@ -142,4 +142,6 @@ The signed-out landing page is plain HTML (`landing/landing.html`), built into `
 `scripts/build-landing.js` before `npm start` and `npm run build`; edit `landing/`, never
 the root `index.html` (generated). Its prices and free bike limit come from
 `legal/site.config.json`. Its "Clip In" links copy the contained gold MUI button in CSS
-(`.clipIn`), so keep the two in step if the button style changes.
+(`.clipIn`), so keep the two in step if the button style changes. In the production build the app's
+JS and CSS load after the landing has painted (`landing/boot.js`), so anything the landing needs
+belongs in `landing/landing.css`, and images need a set size so the page doesn't jump.

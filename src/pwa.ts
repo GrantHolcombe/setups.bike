@@ -30,7 +30,7 @@ const watchForWaiting = (reg: ServiceWorkerRegistration) => {
 // Registers the service worker in production builds only (the dev server doesn't build one).
 export function registerServiceWorker() {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
-  window.addEventListener('load', () => {
+  const register = () => {
     navigator.serviceWorker
       .register('/service-worker.js')
       .then((reg) => {
@@ -49,7 +49,10 @@ export function registerServiceWorker() {
       reloading = true;
       window.location.reload();
     });
-  });
+  };
+  // the landing page starts the app after the page has loaded (landing/boot.js)
+  if (document.readyState === 'complete') register();
+  else window.addEventListener('load', register);
 }
 
 // True when a new version is downloaded and waiting.
@@ -80,6 +83,9 @@ let deferredPrompt: BeforeInstallPromptEvent | null = null;
 const installListeners = new Set<Listener>();
 
 if (typeof window !== 'undefined') {
+  // offered before the app was running: landing/boot.js kept it
+  const early = window as Window & { setupsInstallPrompt?: BeforeInstallPromptEvent };
+  deferredPrompt = early.setupsInstallPrompt ?? null;
   // Chrome, Edge and Android offer this when the app can be installed; keep it for our menu item
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();

@@ -28,8 +28,12 @@ const fragment = read('landing', 'landing.html').replace(/\{\{(\w+)\}\}/g, (matc
 // local links and images (href/src/srcset) must point at files in public/
 for (const [, attr, url] of fragment.matchAll(/\b(href|src|srcset)="([^"]*)"/g)) {
   if (/^(https?:|mailto:|#|\/?\?)/.test(url)) continue;
-  const file = url.replace(/^\//, '').split(/[?#]/)[0];
-  if (!fs.existsSync(path.join(publicDir, file))) fail(`landing.html ${attr}="${url}" points at public/${file}, which doesn't exist`);
+  // a srcset lists several files: "/a.webp 300w, /b.webp 600w"
+  const urls = attr === 'srcset' ? url.split(',').map((s) => s.trim().split(/\s+/)[0]) : [url];
+  for (const u of urls) {
+    const file = u.replace(/^\//, '').split(/[?#]/)[0];
+    if (!fs.existsSync(path.join(publicDir, file))) fail(`landing.html ${attr}="${url}" points at public/${file}, which doesn't exist`);
+  }
 }
 
 // light minification: drop comments and indentation (the readable copies are in landing/)

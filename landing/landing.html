@@ -22,8 +22,9 @@
             </div>
           </div>
           <picture class="landingShot">
-            <source srcset="/img/landing/card-dark.webp" media="(prefers-color-scheme: dark)" />
-            <img src="/img/landing/card-light.webp" width="362" height="538" loading="eager"
+            <source srcset="/img/landing/card-dark-300.webp 300w, /img/landing/card-dark.webp 724w" sizes="300px" media="(prefers-color-scheme: dark)" />
+            <img src="/img/landing/card-light.webp" width="362" height="538" fetchpriority="high"
+              srcset="/img/landing/card-light-300.webp 300w, /img/landing/card-light.webp 724w" sizes="300px"
               alt="A bike card in Setups.Bike: a Specialized Stumpjumper Evo with tire pressures, fork and shock pressure, compression and rebound clicks, and volume tokens, on a saved setup called Dry" />
           </picture>
         </section>

@@ -30,6 +30,13 @@ export function listenForSignIn(onSignIn: () => void) {
     onSignIn();
   };
   document.addEventListener('click', onClick);
+  // landing/boot.js minds the links until the app is up; a click it caught opens sign-in now
+  const w = window as Window & { setupsSignInReady?: boolean, setupsSignInClicked?: boolean };
+  w.setupsSignInReady = true;
+  if (w.setupsSignInClicked) {
+    w.setupsSignInClicked = false;
+    onSignIn();
+  }
   return () => document.removeEventListener('click', onClick);
 }
 
