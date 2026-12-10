@@ -45,7 +45,7 @@ export default function Header({logout, onAccountDeleted, isAuth, profile, bikeL
                 {/* the white logo artwork as one SVG (traced from Setups.png, so the lettering looks the
                     same on every device) on the red tile from Header.css; preloaded in index.html */}
                 <img src='img/logos/setups-logo.svg' className='logo' alt='Setups.Bike' width={175} height={175}
-                    {...{ fetchpriority: 'high' }} />
+                    fetchPriority='high' />
                 {isAuth && <AppMenu bikeList={bikeList} addBikeOpen={addBikeOpen} setAddBikeOpen={setAddBikeOpen} logout={logout} onAccountDeleted={onAccountDeleted} />}
             </div>
             {isAuth && <WelcomeMsg welcomeProfile={profile} hasBikes={bikeList ? bikeList.length > 0 : false} />}
