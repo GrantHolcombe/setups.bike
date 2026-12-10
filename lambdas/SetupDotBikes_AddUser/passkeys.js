@@ -34,7 +34,8 @@ webauthn.catch((err) => console.error("could not load @simplewebauthn/server:", 
 const CHALLENGE_MINUTES = 5;
 const MAX_PASSKEYS = 10; // Grant, 2026-12-08
 // Each opening of the sign-in dialog asks for options once (for the email field's suggestions),
-// so this is roomier than the email-code limit.
+// so this is roomier than the email-code limit. Counted per IP and per site (RP ID), so test runs
+// on localhost can't use up the live site's allowance for the same home connection (2026-12-09).
 const LIMIT_SIGNIN_OPTIONS_PER_IP_HOUR = 60;
 const NAME_LENGTH = 60;
 const TRANSPORTS = new Set(["ble", "cable", "hybrid", "internal", "nfc", "smart-card", "usb"]);
@@ -88,19 +89,20 @@ const sqlStore = (db) => ({
   async cleanup() {
     await db.query("DELETE FROM webauthn_challenge WHERE created_at < now() - interval '1 day'");
   },
-  async signinOptionsLastHour(ip) {
+  async signinOptionsLastHour(ip, rpID) {
     const r = await db.query(
       `SELECT count(*) AS n FROM webauthn_challenge
-        WHERE purpose = 'signin' AND request_ip = $1 AND created_at > now() - interval '1 hour'`,
-      [ip]
+        WHERE purpose = 'signin' AND request_ip = $1 AND rp_id = $2
+          AND created_at > now() - interval '1 hour'`,
+      [ip, rpID]
     );
     return Number(r.rows[0].n);
   },
-  async newChallenge(challenge, purpose, userId, ip) {
+  async newChallenge(challenge, purpose, userId, ip, rpID) {
     await db.query(
-      `INSERT INTO webauthn_challenge (challenge, purpose, app_user_id, request_ip, expires_at)
-       VALUES ($1, $2, $3, $4, now() + make_interval(mins => $5::int))`,
-      [challenge, purpose, userId, ip, CHALLENGE_MINUTES]
+      `INSERT INTO webauthn_challenge (challenge, purpose, app_user_id, request_ip, rp_id, expires_at)
+       VALUES ($1, $2, $3, $4, $5, now() + make_interval(mins => $6::int))`,
+      [challenge, purpose, userId, ip, rpID, CHALLENGE_MINUTES]
     );
   },
   // Uses up a challenge: true only once, only while fresh, only for this purpose (and user).
@@ -198,7 +200,7 @@ async function registerOptions(input, ctx) {
   const { generateRegistrationOptions } = await webauthn;
   await ctx.store.cleanup();
   const challenge = b64url(crypto.randomBytes(32));
-  await ctx.store.newChallenge(challenge, "register", ctx.userId, ctx.ip);
+  await ctx.store.newChallenge(challenge, "register", ctx.userId, ctx.ip, rpID);
   const options = await generateRegistrationOptions({
     rpName: "Setups.Bike",
     rpID,
@@ -259,14 +261,14 @@ async function registerVerify(input, ctx) {
 async function signInOptions(input, ctx) {
   const rpID = rpFor(ctx.cfg, ctx.origin);
   if (!rpID) return fail(400, "Passkeys don't work on this address. Open setups.bike.");
-  if (ctx.ip && (await ctx.store.signinOptionsLastHour(ctx.ip)) >= LIMIT_SIGNIN_OPTIONS_PER_IP_HOUR) {
+  if (ctx.ip && (await ctx.store.signinOptionsLastHour(ctx.ip, rpID)) >= LIMIT_SIGNIN_OPTIONS_PER_IP_HOUR) {
     console.log("passkey sign-in options rate limited");
     return fail(429, "Too many sign-in attempts. Wait a few minutes and try again.");
   }
   const { generateAuthenticationOptions } = await webauthn;
   await ctx.store.cleanup();
   const challenge = b64url(crypto.randomBytes(32));
-  await ctx.store.newChallenge(challenge, "signin", null, ctx.ip);
+  await ctx.store.newChallenge(challenge, "signin", null, ctx.ip, rpID);
   const options = await generateAuthenticationOptions({
     rpID,
     challenge: Buffer.from(challenge, "base64url"),

@@ -377,6 +377,28 @@ upgrade and became a separate fix.
 it, fixes stop) than 23 KB on first load, which the service worker caches after the first visit.
 The guard and the screenshot pass are what made the call quick: the risk was measured, not guessed.
 
+## 2026-12-09: Test runs locked me out of my own passkey sign-in
+
+**Situation:** The evening I shipped React 19, my first passkey sign-in on the live site said
+"Too many sign-in attempts". Passkey sign-in allows 60 option requests per IP an hour, and every
+opening of the sign-in dialog makes one (for the email field's passkey suggestions). The day's
+upgrade checks (end-to-end runs, screenshot passes, repeated probes) ran on localhost from the
+same home connection, against the same API as the live site, so they used up the allowance
+real sign-ins share. The same checks had turned up a second, older problem: where a browser
+can't list passkeys, the dialog showed that browser's raw error although nobody had asked for one.
+
+**Decision:** I kept the limit and changed what it counts: 60 an hour per IP *and per site*.
+Each challenge row now records the site it was made for (migration 014), so localhost and
+setups.bike each get their own allowance. The API only accepts the sites in its allow-list, so a
+forged Origin header gets at most the other site's allowance, not unlimited ones. A Lambda
+test fills the localhost allowance and checks the live site still works from the same IP. In
+the same change, the background autofill request now fails quietly; the passkey button still
+reports every error.
+
+**Why:** Raising or removing the limit would have hidden the problem until the next long test
+session, and a separate test API was more infrastructure than the risk needed. Splitting the
+count by site fixes the cause, keeps the abuse protection, and the test keeps it from coming back.
+
 ---
 
 *Adding a line:* add an entry whenever I choose between approaches, overrule or redirect the
