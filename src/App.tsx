@@ -160,6 +160,9 @@ export const AppContext = createContext<AppContent>({
 })
 export const useAppContext = () => useContext(AppContext)
 
+//the longest the first garage load waits for the account details
+const ACCOUNT_WAIT_MS = 3000;
+
 //signed-in session kept across page reloads, until the app token expires
 const SESSION_KEY = 'setupsBikeSession';
 interface ISession {
@@ -456,13 +459,16 @@ function App() {
 
   const getBikes = async () => {
     const asked = Date.now();
+    //also keeps the bike count and limit current after adds and deletes
+    const accountLoaded = refreshAccount();
     try {
       const data = await post<IBike[]>('getBikes', { token: jwt });
+      //the first time, wait for the account too: Pro adds rows to the cards, and a card that grows
+      //under someone's finger swallows the tap. Not for long, though: the garage matters more
+      if (!account) await Promise.race([accountLoaded, new Promise((r) => setTimeout(r, ACCOUNT_WAIT_MS))]);
       setBikes(data.sort((a, b) => a.garage_order - b.garage_order));
       setBikesAsOf(asked);
       setIsLoading(false);
-      //keeps the bike count and limit current after adds and deletes
-      refreshAccount();
     } catch (err) {
       //expired or invalid token: back to the sign-in screen
       if (err instanceof ApiError && err.status === 401) { logout(); return; }

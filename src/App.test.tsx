@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import App from './App';
 
@@ -32,10 +32,11 @@ describe('signed in', () => {
   const bike = { bike_id: 1, brand: 'Giant', model: 'Trance', garage_order: 1 };
   let answers: Record<string, () => [number, unknown]>;
   // App reads the saved session when it's first imported, so each test gets a fresh copy
-  const open = async () => {
+  const open = async (hold?: (path: string) => Promise<void> | undefined) => {
     localStorage.setItem('setupsBikeSession', JSON.stringify({ token, profile: { name: 'Casey', given_name: 'Casey' } }));
     vi.resetModules();
     global.fetch = vi.fn(async (url: any) => {
+      await hold?.(String(url).split('/').pop()!);
       const [status, body] = (answers[String(url).split('/').pop()!] ?? (() => [200, {}]))();
       return { ok: status < 300, status, json: async () => body } as Response;
     }) as any;
@@ -80,6 +81,23 @@ describe('signed in', () => {
     expect(await screen.findByText('Trance')).toBeTruthy();
     expect(requests()).toBe(2);
     online.mockRestore();
+  });
+
+  test('the garage waits for the account, so Pro rows never push the cards down; but not if it fails', async () => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    answers = { getBikes: () => [200, [bike]], account: () => [200, account], sharedSetups: () => [200, { shares: [] }], bikeSetups: () => [200, { setups: [] }] };
+    await open((path) => (path === 'account' ? held : undefined));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(screen.queryByText('Trance')).toBeNull();
+    release();
+    await screen.findByText('Trance');
+    expect(screen.getByRole('button', { name: 'Log ride' })).toBeTruthy();
+    cleanup();
+
+    answers.account = () => [500, {}];
+    await open();
+    expect(await screen.findByText('Trance')).toBeTruthy();
   });
 
   test('the bike menu is a labelled button', async () => {
