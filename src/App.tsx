@@ -1,16 +1,16 @@
 import React, { useState, useEffect, useContext, createContext } from 'react';
-import { useGoogleLogin, googleLogout } from '@react-oauth/google';
+import { useGoogleLogin, useGoogleOAuth, googleLogout } from '@react-oauth/google';
 import { jwtDecode } from 'jwt-decode';
 import './App.css';
 import BikeCard from './components/BikeCard/BikeCard';
 import Header from './components/Header/Header';
 import { Alert, Button, Snackbar } from '@mui/material';
 import type { UpgradeReason } from './components/Billing/UpgradeDialog';
-import { IAccount, getAccount, openBillingPortal } from './billing';
+import { ApiError, IAccount, getAccount, openBillingPortal, post } from './billing';
 import { IBikeSetup, listSetups } from './setups';
 import { IShare, SHARE_PARAM, copyShare, listShares } from './shares';
 import { LoadingOverlay } from './components/Spinner';
-import { EmailPrompt, NameDialog, PasskeyOffer, SharedSetupView, SignInDialog, UpgradeDialog, WhenOpened, preloadParts } from './lazy';
+import { EmailPrompt, LazyPart, NameDialog, PasskeyOffer, SharedSetupView, SignInDialog, UpgradeDialog, WhenOpened, preloadParts } from './lazy';
 import { deviceCanMakePasskeys, listPasskeys, offerDismissed, passkeysSupported } from './passkeys';
 import { profileFromToken } from './signin';
 import { applyUpdate, useUpdateAvailable } from './pwa';
@@ -130,6 +130,8 @@ export type AppContent = {
   setLoading:(b:boolean) => void
   token: string
   refreshBikes: () => void
+  //when the garage on screen was asked for: anything saved after that may be missing from it
+  bikesAsOf?: number
   account?: IAccount
   refreshAccount: () => Promise<IAccount | undefined>
   openUpgrade: (reason?: UpgradeReason) => void
@@ -139,6 +141,8 @@ export type AppContent = {
   //Pro 2.3: the user's own shared links
   shares: IShare[]
   refreshShares: () => Promise<void>
+  //the API refused the token: ask to sign in again, keeping what's on screen
+  sessionExpired: () => void
 }
 export const AppContext = createContext<AppContent>({
   loading: true,
@@ -151,16 +155,10 @@ export const AppContext = createContext<AppContent>({
   setups: [],
   refreshSetups: async () => {},
   shares: [],
-  refreshShares: async () => {}
+  refreshShares: async () => {},
+  sessionExpired: () => {}
 })
 export const useAppContext = () => useContext(AppContext)
-
-//query string for the older GET/POST Lambdas that read their input from the URL
-//(skips missing values, as axios's `params` did)
-const queryString = (params: Record<string, unknown>) =>
-  new URLSearchParams(Object.entries(params)
-    .filter(([, v]) => v !== undefined && v !== null)
-    .map(([k, v]) => [k, String(v)])).toString();
 
 //signed-in session kept across page reloads, until the app token expires
 const SESSION_KEY = 'setupsBikeSession';
@@ -223,7 +221,9 @@ function App() {
   const [isAauthenticated, setIsAuthenticated] = useState<boolean>(!!savedSession);
   const [jwt, setJwt] = useState<string>(savedSession?.token || "");
   const [bikes, setBikes] = useState<Array<IBike>>();
-  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [bikesAsOf, setBikesAsOf] = useState(0);
+  //a saved session starts loading its garage right away
+  const [isLoading, setIsLoading] = useState<boolean>(!!savedSession);
   const [addBikeOpen, setAddBikeOpen] = useState<boolean>(false);
   const [account, setAccount] = useState<IAccount>();
   //the one-time "news by email?" prompt was answered this visit (hides it right away)
@@ -244,7 +244,7 @@ function App() {
     window.addEventListener('offline', off);
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, []);
-  const [notice, setNotice] = useState<{ severity: 'success' | 'info' | 'error', text: string } | null>(null);
+  const [notice, setNotice] = useState<{ severity: 'success' | 'info' | 'error', text: string, retry?: () => void } | null>(null);
 
   const [setups, setSetups] = useState<IBikeSetup[]>([]);
   const [shares, setShares] = useState<IShare[]>([]);
@@ -259,8 +259,9 @@ function App() {
     try {
       setShares(await listShares(jwt));
     } catch (err) {
+      //keep the list we have: an empty one would look like the links were deleted
       console.warn(err);
-      setShares([]);
+      setNotice({ severity: 'error', text: "Couldn't refresh your shared links.", retry: refreshShares });
     }
   };
 
@@ -308,8 +309,9 @@ function App() {
     try {
       setSetups(await listSetups(jwt));
     } catch (err) {
+      //keep the list we have: an empty one would look like the setups were deleted
       console.warn(err);
-      setSetups([]);
+      setNotice({ severity: 'error', text: "Couldn't refresh your saved setups.", retry: refreshSetups });
     }
   };
 
@@ -389,7 +391,7 @@ function App() {
                     //toggles login/app screens
                     setIsAuthenticated(true);
                 })
-                .catch((err) => console.log(err));
+                .catch((err) => { console.warn(err); setUser(undefined); googleFailed(); });
         }
     },
     [ user ]
@@ -398,14 +400,10 @@ function App() {
   //after setting the FE profile data, create a user in DB
   //TODO errors gracefuly after creating initial row, clean that up maybe in the query
   useEffect(() => {
-    if(profile && user && jwt === "") {
+    if(profile && user) {
       const reqObj = {
-        //addUser checks this with Google and takes the name and email from Google, not from the fields below
+        //addUser checks this with Google and takes the name and email from there
         accessToken: user.credentialStr,
-        userId: parseInt(profile.id),
-        firstName: profile.given_name,
-        lastName: profile.family_name,
-        emailAddress: profile.email,
         ...signupSource
       }
       addUser(reqObj);
@@ -437,53 +435,86 @@ function App() {
 
   //add user lambda call
   const addUser = (reqObj: Record<string, unknown>) => {
-
-    fetch(`https://l7s3m81i09.execute-api.us-west-1.amazonaws.com/test/addUser?${queryString(reqObj)}`,
-      { method: 'POST', body: JSON.stringify({}) })
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`addUser ${res.status}`);
-        setJwt((await res.json()).token);
+    post<{ token: string }>('addUser', reqObj)
+      .then(({ token }) => {
+        //used up: a later profile change (saving a name) mustn't sign in again
+        setUser(undefined);
+        startSession(token);
         setPasskeyOffer('check');
       })
       .catch(err => {
         console.warn(err);
-        logout();
+        //signing in again after the session expired: stay put, so unsaved edits aren't lost
+        if (jwt === "") logout();
+        setUser(undefined);
+        googleFailed();
       });
   }
 
   const getBikes = async () => {
-    const decodedJwt = jwtDecode<IJWT>(jwt);
-    const reqObj = {
-      //getBikes reads the user from the token; userId is only for the older Lambda
-      token: jwt,
-      userId: decodedJwt.app_user_id,
+    const asked = Date.now();
+    try {
+      const data = await post<IBike[]>('getBikes', { token: jwt });
+      setBikes(data.sort((a, b) => a.garage_order - b.garage_order));
+      setBikesAsOf(asked);
+      setIsLoading(false);
+      //keeps the bike count and limit current after adds and deletes
+      refreshAccount();
+    } catch (err) {
+      //expired or invalid token: back to the sign-in screen
+      if (err instanceof ApiError && err.status === 401) { logout(); return; }
+      console.warn(err);
+      setIsLoading(false);
+      setOffline(!navigator.onLine);
+      //offline, the banner explains and it loads again when back online; otherwise offer a retry
+      if (navigator.onLine) {
+        setNotice({ severity: 'error', text: "Couldn't load your garage.", retry: () => { setIsLoading(true); getBikes(); } });
+      }
     }
-    fetch(`https://l7s3m81i09.execute-api.us-west-1.amazonaws.com/test/getBikes?${queryString(reqObj)}`)
-                .then(async (res) => {
-                    //expired or invalid token: back to the sign-in screen
-                    if (res.status === 401) { logout(); return; }
-                    if (!res.ok) { console.warn('getBikes failed', res.status); return; }
-                    const data = await res.json();
-                    setBikes(data.sort((a: IBike, b: IBike) => a.garage_order - b.garage_order));
-                    setIsLoading(false);
-                    //keeps the bike count and limit current after adds and deletes
-                    refreshAccount();
-                })
-                .catch((err) => {
-                  //fetch only rejects when the request never got an answer (no connection):
-                  //stop the spinner; the offline banner explains, and it retries when back online
-                  console.log(err);
-                  setIsLoading(false);
-                  setOffline(!navigator.onLine);
-                });
   }
   
   
   //login button
   const login = useGoogleLogin({
     onSuccess: (codeResponse: any) => { setUser({credentialStr: codeResponse.access_token});},
-    onError: (error?: any) => console.log('Login Failed:', error)
+    onError: (error) => { console.warn('Google sign-in failed', error); googleFailed(); },
+    //the popup was closed (their choice, nothing to say) or never opened
+    onNonOAuthError: (error) => {
+      if (error.type === 'popup_closed') { setIsLoading(false); setPendingCopy(false); } else googleFailed();
+    }
   });
+  const { scriptLoadedSuccessfully: googleReady } = useGoogleOAuth();
+
+  const googleFailed = () => {
+    setIsLoading(false);
+    setPendingCopy(false);
+    setNotice({ severity: 'error', text: "Google sign-in didn't work. Try again, or use an email code." });
+  };
+
+  //from the sign-in dialog. A pending "copy to my garage" is kept, unlike when it's cancelled
+  const startGoogle = () => {
+    setSignInOpen(false);
+    //Google's script is blocked or still loading: login() would silently do nothing
+    if (!googleReady) { googleFailed(); return; }
+    setIsLoading(true);
+    login();
+  };
+
+  //a new app token from any sign-in. Usually from signed out; after an expired session the garage
+  //is still on screen, and stays (with its unsaved edits) if it's the same rider
+  const startSession = (token: string) => {
+    if (jwt) {
+      if (jwtDecode<IJWT>(jwt).app_user_id !== jwtDecode<IJWT>(token).app_user_id) clearAccountData();
+      setNotice(null);
+    }
+    setIsLoading(true);
+    setJwt(token);
+  };
+
+  const sessionExpired = () => {
+    setSignInOpen(true);
+    setNotice({ severity: 'error', text: 'Your session has expired. Sign in again to save your changes.' });
+  };
 
   //email-code or passkey sign-in finished (SignInDialog); Google sign-in goes through login() above
   const emailSignedIn = (token: string, _isNew: boolean, method: 'email' | 'passkey') => {
@@ -491,7 +522,7 @@ function App() {
     setSignInOpen(false);
     setProfile(profileFromToken(token));
     setIsAuthenticated(true);
-    setJwt(token);
+    startSession(token);
   };
 
   //the name was saved (NameDialog): the new token carries it
@@ -505,6 +536,16 @@ function App() {
     try { return !jwtDecode<IJWT>(jwt).first_name; } catch { return false; }
   })();
 
+  //everything that belongs to one rider, so the next one starts clean
+  const clearAccountData = () => {
+    setBikes(undefined);
+    setAccount(undefined);
+    setSetups([]);
+    setShares([]);
+    setEmailPromptDone(false);
+    setNameSkipped(false);
+  };
+
   //logout button
   const logout = () => {
     googleLogout();
@@ -514,10 +555,8 @@ function App() {
     setUser(undefined);
     setProfile(undefined);
     setJwt("");
-    setBikes([]);
-    setAccount(undefined);
-    setSetups([]);
-    setShares([]);
+    clearAccountData();
+    setNotice(null);
     setPasskeyOffer('no');
   };
 
@@ -547,7 +586,7 @@ function App() {
 
   return (
     <ThemeProvider theme={theme}>
-    <AppContext.Provider value={{ loading: isLoading, setLoading: setIsLoading, token: jwt, refreshBikes: getBikes, account, refreshAccount, openUpgrade, manageBilling, setups, refreshSetups, shares, refreshShares }}>
+    <AppContext.Provider value={{ loading: isLoading, setLoading: setIsLoading, token: jwt, refreshBikes: getBikes, bikesAsOf, account, refreshAccount, openUpgrade, manageBilling, setups, refreshSetups, shares, refreshShares, sessionExpired }}>
       <LoadingOverlay visible={isLoading} />
       {!showLanding && <Header isAuth={isAauthenticated} profile={profile} bikeList={bikes} addBikeOpen={addBikeOpen} setAddBikeOpen={setAddBikeOpen} logout={logout}
         onAccountDeleted={() => { logout(); setNotice({ severity: 'success', text: 'Your account has been deleted.' }); }}/>}
@@ -557,10 +596,10 @@ function App() {
         </Alert>
       )}
       {sharedId ?
-        <React.Suspense fallback={<LoadingOverlay visible />}>
+        <LazyPart fallback={<LoadingOverlay visible />}>
         <SharedSetupView shareId={sharedId} signedIn={!!jwt} belowWelcome={isAauthenticated} copying={copying} copyError={copyError}
           onCopy={copySharedToGarage} onClose={closeShared} />
-        </React.Suspense>
+        </LazyPart>
       : isAauthenticated && profile && bikes &&
         <div className='bikeInputForm'>
           {pastDue && (
@@ -579,22 +618,22 @@ function App() {
       }
       <WhenOpened open={signInOpen}>
         <SignInDialog open={signInOpen} onClose={() => { setSignInOpen(false); setPendingCopy(false); }}
-          onGoogle={() => { setIsLoading(true); login(); }} onSignedIn={emailSignedIn} signupSource={signupSource} />
+          onGoogle={startGoogle} onSignedIn={emailSignedIn} signupSource={signupSource} />
       </WhenOpened>
       <WhenOpened open={needsName && !nameSkipped}>
         <NameDialog open={needsName && !nameSkipped} token={jwt} onSaved={nameSaved} onSkip={() => setNameSkipped(true)} />
       </WhenOpened>
       {/* asked once of anyone who has never chosen (new sign-ups), after the name question */}
       {isAauthenticated && !sharedId && account?.marketingEmails === null && !emailPromptDone && (!needsName || nameSkipped) && (
-        <React.Suspense fallback={null}><EmailPrompt onDone={() => setEmailPromptDone(true)} /></React.Suspense>
+        <LazyPart><EmailPrompt onDone={() => setEmailPromptDone(true)} /></LazyPart>
       )}
       {isAauthenticated && passkeyOffer === 'show' && (
-        <React.Suspense fallback={null}>
+        <LazyPart>
           <PasskeyOffer onDone={(added) => {
             setPasskeyOffer('no');
             if (added) setNotice({ severity: 'success', text: 'Passkey added. Next time, sign in with it instead of a code.' });
           }} />
-        </React.Suspense>
+        </LazyPart>
       )}
       <WhenOpened open={upgrade.open}>
         <UpgradeDialog open={upgrade.open} reason={upgrade.reason} onClose={() => setUpgrade({ ...upgrade, open: false })} />
@@ -609,7 +648,9 @@ function App() {
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
         {/* bottom notifications are always the brand green; only errors are red (docs/STYLE_GUIDE.md) */}
         {notice ? <Alert severity={notice.severity} color={notice.severity === 'error' ? 'error' : 'success'}
-          onClose={() => setNotice(null)} variant='filled'>{notice.text}</Alert> : <span />}
+          onClose={() => setNotice(null)} variant='filled'
+          action={notice.retry && <Button color='inherit' size='small' onClick={() => { const { retry } = notice; setNotice(null); retry?.(); }}>Retry</Button>}>
+          {notice.text}</Alert> : <span />}
       </Snackbar>
       {/* the landing page has its own static footer */}
       {!showLanding && <footer className='legalFooter'>

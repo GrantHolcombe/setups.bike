@@ -21,7 +21,7 @@ const ctx = (over: Partial<AppContent> = {}): AppContent => ({
   loading: false, setLoading: vi.fn(), token: 'tok', refreshBikes: vi.fn(),
   account: { plan: 'pro', billingEnabled: true } as any,
   refreshAccount: vi.fn(), openUpgrade: vi.fn(), manageBilling: vi.fn(),
-  setups: [], refreshSetups: vi.fn(), shares: [], refreshShares: vi.fn(async () => {}), ...over,
+  setups: [], refreshSetups: vi.fn(), shares: [], refreshShares: vi.fn(async () => {}), sessionExpired: vi.fn(), ...over,
 });
 
 const withCtx = (ui: React.ReactElement, over: Partial<AppContent> = {}) =>

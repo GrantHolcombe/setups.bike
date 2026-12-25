@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 import { listenForSignIn } from './landing';
+// @ts-expect-error: plain JS, no types
+import { landingBoot } from '../landing/vite-plugin.mjs';
 
 // landing/boot.js: when the landing page starts the app
 const source = fs.readFileSync(path.join(__dirname, '..', 'landing', 'boot.js'), 'utf8')
@@ -11,7 +13,7 @@ let readyState: string;
 let idle: (() => void) | undefined;
 let off: (() => void)[];
 
-function boot(search = '') {
+function boot(search = '', code = source) {
   const listen = (target: any) => (type: string, fn: any) => {
     target.addEventListener(type, fn);
     off.push(() => target.removeEventListener(type, fn));
@@ -33,7 +35,7 @@ function boot(search = '') {
     },
     set: (t, k, v) => { t[k] = v; return true; },
   });
-  new Function('document', 'window', source)(doc, fakeWin);
+  new Function('document', 'window', code)(doc, fakeWin);
 }
 const css = () => document.head.querySelector<HTMLLinkElement>('link[rel=stylesheet]');
 const app = () => document.head.querySelector('script[src="/assets/app.js"]');
@@ -108,12 +110,30 @@ test('a Clip In click before the app is up opens sign-in once it is', () => {
   expect(click({ ctrlKey: true }).defaultPrevented).toBe(false);
   expect(click().defaultPrevented).toBe(true);
   expect(css()).not.toBeNull();
+  const link = document.querySelector('[data-signin]')!;
+  expect(link.getAttribute('aria-busy')).toBe('true');
 
   const onSignIn = vi.fn();
   const stop = listenForSignIn(onSignIn);
   expect(onSignIn).toHaveBeenCalledTimes(1);
+  expect(link.hasAttribute('aria-busy')).toBe(false);
   // from here the app handles clicks, once each
   expect(click().defaultPrevented).toBe(true);
   expect(onSignIn).toHaveBeenCalledTimes(2);
   stop();
+});
+
+// what ships: the plugin strips the comments, fills in the file lists and inlines the script
+test('the script the production build puts in index.html starts the app', () => {
+  const page = `<html><head>
+    <script type="module" crossorigin src="/assets/index-abc.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-def.css">
+  </head><body><div id="root"></div></body></html>`;
+  const html: string = landingBoot().transformIndexHtml.handler(page);
+  expect(html).not.toMatch(/type="module"|rel="stylesheet"/);
+  const script = /<script>([\s\S]*)<\/script>/.exec(html)![1];
+  boot('?signin', script);
+  expect(css()!.getAttribute('href')).toBe('/assets/index-def.css');
+  css()!.onload!(new Event('load'));
+  expect(document.head.querySelector('script[src="/assets/index-abc.js"]')).not.toBeNull();
 });

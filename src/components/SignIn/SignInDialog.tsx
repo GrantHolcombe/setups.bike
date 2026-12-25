@@ -8,10 +8,13 @@ import { autofillAvailable, passkeysSupported, signInWithPasskey } from '../../p
 import CodeInput from './CodeInput';
 import type { ISignupSource } from '../../signupSource';
 
+// The API's passkey challenges last 5 minutes; the waiting autofill request gets a new one before that.
+const AUTOFILL_REFRESH_MS = 4 * 60_000;
+
 interface ISignInDialogProps {
   open: boolean;
   onClose: () => void;
-  // starts Google sign-in (the dialog closes first)
+  // starts Google sign-in; the app closes the dialog (onClose is only for cancelling)
   onGoogle: () => void;
   // email-code or passkey sign-in finished
   onSignedIn: (token: string, isNew: boolean, method: 'email' | 'passkey') => void;
@@ -61,24 +64,34 @@ export default function SignInDialog({ open, onClose, onGoogle, onSignedIn, sign
     setError(err?.message || "That passkey didn't work. Try again, or use Google or an email code.");
 
   // The email field's passkey suggestions: one waiting request while the first step shows.
-  // Leaving the step (sending a code, closing) cancels it quietly.
+  // Leaving the step (sending a code, closing) cancels it quietly. A new request (autofillRun)
+  // replaces it after the button was used without signing in, after a picked passkey failed, and
+  // before its challenge expires (once the page is visible, so a forgotten tab stays quiet).
   const autofill = React.useRef<AbortController | null>(null);
+  const [autofillRun, setAutofillRun] = React.useState(0);
   React.useEffect(() => {
     if (!open || step !== 'start' || !canPasskey) return;
     const controller = new AbortController();
     autofill.current = controller;
+    const { signal } = controller;
+    const renew = () => { if (!signal.aborted) setAutofillRun((n) => n + 1); };
     (async () => {
-      if (!(await autofillAvailable()) || controller.signal.aborted) return;
+      if (!(await autofillAvailable()) || signal.aborted) return;
+      const timer = window.setTimeout(() => {
+        if (document.visibilityState === 'visible') renew();
+        else document.addEventListener('visibilitychange', renew, { once: true, signal });
+      }, AUTOFILL_REFRESH_MS);
+      signal.addEventListener('abort', () => window.clearTimeout(timer));
       try {
         passkeyDone(await signInWithPasskey({ conditional: true, signal: controller.signal }));
       } catch (err) {
-        if (!controller.signal.aborted) passkeyError(err);
+        if (!signal.aborted) { passkeyError(err); renew(); }
       }
     })();
     return () => controller.abort();
     // passkeyDone and onSignedIn only matter once a passkey is picked
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, step, canPasskey]);
+  }, [open, step, canPasskey, autofillRun]);
 
   // The button: the browser can only run one passkey request at a time, so the autofill one
   // stops first.
@@ -87,11 +100,12 @@ export default function SignInDialog({ open, onClose, onGoogle, onSignedIn, sign
     setBusy(true);
     setError('');
     try {
-      if (!passkeyDone(await signInWithPasskey())) setBusy(false);
+      if (passkeyDone(await signInWithPasskey())) return;
     } catch (err) {
       passkeyError(err);
-      setBusy(false);
     }
+    setBusy(false);
+    setAutofillRun((n) => n + 1);
   };
 
   const send = async (again = false) => {
@@ -140,7 +154,7 @@ export default function SignInDialog({ open, onClose, onGoogle, onSignedIn, sign
               Sign in or create your free garage.
             </Typography>
             <Button fullWidth variant='outlined' color='inherit' startIcon={<GoogleMark />} disabled={busy}
-              onClick={() => { onClose(); onGoogle(); }} sx={{ textTransform: 'none', fontSize: '1rem' }}>
+              onClick={onGoogle} sx={{ textTransform: 'none', fontSize: '1rem' }}>
               Continue with Google
             </Button>
             {canPasskey && (

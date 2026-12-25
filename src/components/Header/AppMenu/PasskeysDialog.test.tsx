@@ -5,7 +5,7 @@ import PasskeysDialog from './PasskeysDialog';
 const ctx = (): AppContent => ({
   loading: false, setLoading: vi.fn(), token: 'tok', refreshBikes: vi.fn(), account: undefined,
   refreshAccount: vi.fn(), openUpgrade: vi.fn(), manageBilling: vi.fn(), setups: [], refreshSetups: vi.fn(),
-  shares: [], refreshShares: vi.fn(),
+  shares: [], refreshShares: vi.fn(), sessionExpired: vi.fn(),
 });
 
 let calls: any[] = [];

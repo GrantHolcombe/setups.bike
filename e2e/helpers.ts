@@ -27,7 +27,7 @@ export function sessionToken(): string {
 
 // Deletes any bikes a test made (brand TEST_BRAND), straight through the API.
 export async function removeTestBikes(request: APIRequestContext, token: string) {
-  const res = await request.get(`${API}/getBikes`, { params: { token } });
+  const res = await request.post(`${API}/getBikes`, { data: { token } });
   expect(res.status()).toBe(200);
   const ids = (await res.json()).filter((b: any) => b.brand === TEST_BRAND).map((b: any) => b.bike_id);
   if (ids.length === 0) return;

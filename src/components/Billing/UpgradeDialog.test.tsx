@@ -6,7 +6,7 @@ const ctx: AppContent = {
   loading: false, setLoading: vi.fn(), token: 'tok', refreshBikes: vi.fn(),
   account: { plan: 'free', billingEnabled: true, bikeLimit: 3 } as any,
   refreshAccount: vi.fn(), openUpgrade: vi.fn(), manageBilling: vi.fn(),
-  setups: [], refreshSetups: vi.fn(), shares: [], refreshShares: vi.fn(async () => {}),
+  setups: [], refreshSetups: vi.fn(), shares: [], refreshShares: vi.fn(async () => {}), sessionExpired: vi.fn(),
 };
 
 // California's automatic renewal law: the terms are clear and conspicuous, next to the button.

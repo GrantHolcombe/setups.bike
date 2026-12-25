@@ -15,17 +15,20 @@ export interface IBikeCardProps {
 
 function BikeCard({thisBike}: IBikeCardProps) {
   const [bike, setBike] = useState<IBike>(thisBike);
-  const { token } = useAppContext();
-  const saver = useBikeSaver(thisBike.bike_id, token);
+  const { token, sessionExpired, bikesAsOf } = useAppContext();
+  const saver = useBikeSaver(thisBike.bike_id, token, sessionExpired);
   const { unsaved } = saver;
   // what the server has, so leaving a field without changing it doesn't save anything
   const saved = useRef<Record<string, number>>({ ...(thisBike as any) });
 
   //take the server's version when the garage reloads (e.g. after applying a saved setup),
-  //keeping any edits that haven't been saved yet
+  //keeping any edits it doesn't have yet
   useEffect(() => {
-    saved.current = { ...(thisBike as any) };
-    setBike({ ...thisBike, ...unsaved() });
+    const edits = unsaved(bikesAsOf);
+    saved.current = { ...(thisBike as any), ...edits };
+    setBike({ ...thisBike, ...edits });
+    // bikesAsOf changes together with thisBike
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [thisBike, unsaved]);
 
   //functional update, so two changes in a row (type, then leave the field) both stick
@@ -50,7 +53,7 @@ function BikeCard({thisBike}: IBikeCardProps) {
       <div>
         <div className='modelHeader'>
           {bike.model}
-          <SaveStatus state={saver.state} onRetry={() => saver.flush()} />
+          <SaveStatus state={saver.state} onRetry={saver.retry} />
         </div>
         <div className='brandHeader'>{bike.brand}</div>
         <SetupPicker bike={bike} beforeChange={saver.flush} />

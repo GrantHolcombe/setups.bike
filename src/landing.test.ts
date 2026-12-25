@@ -10,14 +10,15 @@ const siteConfig = JSON.parse(fs.readFileSync(path.join(root, 'legal', 'site.con
 // runs landing/head.js the way index.html does, against a fake page; returns <html>'s class
 function runHead(search: string, stored: string | null, opts: { storageThrows?: boolean } = {}) {
   const doc = { documentElement: { className: '' } };
-  const storage = {
-    getItem: () => {
+  // with site storage blocked, browsers throw on reading window.localStorage, before any getItem
+  const win = {
+    get localStorage() {
       if (opts.storageThrows) throw new Error('blocked');
-      return stored;
+      return { getItem: () => stored };
     },
   };
   // the script reads the globals document, location and window.localStorage
-  new Function('document', 'location', 'window', headScript)(doc, { search }, { localStorage: storage });
+  new Function('document', 'location', 'window', headScript)(doc, { search }, win);
   return doc.documentElement.className.trim();
 }
 
@@ -43,6 +44,7 @@ describe('head script: landing or app before the first paint', () => {
   });
   test('shared setups and Stripe returns open the app, signed in or not', () => {
     expect(runHead('?s=abc123', null)).toBe('in-app');
+    expect(runHead('?s=abc123', null, { storageThrows: true })).toBe('in-app');
     expect(runHead('?utm_source=x&s=abc123', null)).toBe('in-app');
     expect(runHead('?checkout=success', null)).toBe('in-app');
     expect(runHead('?portal=return', null)).toBe('in-app');

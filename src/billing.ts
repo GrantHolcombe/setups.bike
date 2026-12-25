@@ -34,8 +34,16 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export const getAccount = (token: string) =>
-  call<IAccount>(`account?token=${encodeURIComponent(token)}`);
+// Input goes in the body, never the URL: addresses end up in access logs, and the token signs in.
+export const post = <T>(path: string, body: Record<string, unknown>, init?: RequestInit) =>
+  call<T>(path, { ...init, method: 'POST', body: JSON.stringify(body) });
+
+// What to tell the rider: the API's own message for a refused request, the fallback for a server
+// error or no connection (their messages are for logs, not people).
+export const errorText = (err: unknown, fallback: string) =>
+  err instanceof ApiError && err.status < 500 ? err.message : fallback;
+
+export const getAccount = (token: string) => post<IAccount>('account', { token });
 
 // Both return a Stripe URL; the caller sends the browser there.
 export const startCheckout = (token: string, interval: BillingInterval) =>

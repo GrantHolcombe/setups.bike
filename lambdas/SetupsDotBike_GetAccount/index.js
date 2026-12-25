@@ -1,4 +1,4 @@
-// GET /account?token=...
+// POST /account   body: {"token": "..."}
 // The signed-in user's plan and bike allowance, for the app to show "Go Pro",
 // "Manage subscription" and the free-plan limit.
 const { Client } = require("pg");
@@ -95,8 +95,16 @@ const userIdFrom = async (token) => {
   }
 };
 
+// Input comes in the JSON body. The query string is still read for installed copies of the app from
+// before December 2026; stop once they're gone, since addresses (with the token) can end up in logs.
+const input = (event) => {
+  let body = {};
+  try { body = JSON.parse(event.body || "{}"); } catch { body = {}; }
+  return { ...(event.queryStringParameters || {}), ...(body && typeof body === "object" ? body : {}) };
+};
+
 exports.handler = async (event) => {
-  const userId = await userIdFrom((event.queryStringParameters || {}).token);
+  const userId = await userIdFrom(input(event).token);
   if (userId === null) return reply(401, { error: "Please sign in again" });
 
   const client = newClient();

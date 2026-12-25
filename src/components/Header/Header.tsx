@@ -1,7 +1,7 @@
 import { Avatar } from '@mui/material';
 import AppMenu from './AppMenu/AppMenu';
 import './Header.css';
-import { IProfile, IBike } from '../../App';
+import { IProfile, IBike, useAppContext } from '../../App';
 
 
 export interface IAppMenuProps {
@@ -17,15 +17,20 @@ export interface IAppMenuProps {
 
   interface IWelcome {
     welcomeProfile?: IProfile
-    hasBikes?: boolean | undefined;
+    // undefined until the garage has loaded
+    bikeList?: IBike[];
   }
 
-const WelcomeMsg = ({welcomeProfile, hasBikes}: IWelcome) => {
+const WelcomeMsg = ({welcomeProfile, bikeList}: IWelcome) => {
+    const { loading } = useAppContext();
+    const status = bikeList
+        ? (bikeList.length > 0 ? "Here's your garage." : "There's nothing here yet!")
+        : (loading ? 'Opening your garage…' : "Your garage hasn't loaded.");
     return (
         <div className='welcomeHeading'>
             <Avatar alt={welcomeProfile?.name} src={welcomeProfile?.picture} />
             <h2>{welcomeProfile?.given_name ? `Welcome back, ${welcomeProfile.given_name}!` : 'Welcome!'}</h2>
-            <p>{hasBikes ? "Here's your garage." : "There's nothing here yet!"}</p>
+            <p>{status}</p>
         </div>
     )
 }
@@ -48,7 +53,7 @@ export default function Header({logout, onAccountDeleted, isAuth, profile, bikeL
                     fetchPriority='high' />
                 {isAuth && <AppMenu bikeList={bikeList} addBikeOpen={addBikeOpen} setAddBikeOpen={setAddBikeOpen} logout={logout} onAccountDeleted={onAccountDeleted} />}
             </div>
-            {isAuth && <WelcomeMsg welcomeProfile={profile} hasBikes={bikeList ? bikeList.length > 0 : false} />}
+            {isAuth && <WelcomeMsg welcomeProfile={profile} bikeList={bikeList} />}
         </div>
     );
 }

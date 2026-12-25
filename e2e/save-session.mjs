@@ -11,6 +11,17 @@ const APP = 'http://localhost:3000';
 const AUTH_DIR = 'e2e/.auth';
 const SESSION_KEY = 'setupsBikeSession';
 
+// Waits for the app before opening Chrome.
+const up = () => fetch(APP).then(() => true, () => false);
+if (!(await up())) {
+  console.log(`Waiting for the app at ${APP}. Run "npm start" in another terminal...`);
+  const giveUp = Date.now() + 2 * 60_000;
+  while (!(await up())) {
+    if (Date.now() > giveUp) { console.error('The app never started.'); process.exit(1); }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+}
+
 mkdirSync(AUTH_DIR, { recursive: true });
 
 // A persistent profile keeps the Google sign-in between runs, so next week it's one click.

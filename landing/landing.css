@@ -133,6 +133,16 @@ html, body {
   box-shadow: 0px 2px 4px -1px rgba(0, 0, 0, 0.2), 0px 4px 5px 0px rgba(0, 0, 0, 0.14), 0px 1px 10px 0px rgba(0, 0, 0, 0.12);
 }
 
+/* tapped before the app was ready (landing/boot.js) */
+.clipIn[aria-busy="true"] {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.clipIn[aria-busy="true"]::after {
+  content: "\2026";
+}
+
 .clipIn:focus-visible {
   outline: 2px solid var(--gold-text);
   outline-offset: 2px;

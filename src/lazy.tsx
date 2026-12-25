@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { Alert, Button, Snackbar } from '@mui/material';
 
 // Code that isn't needed to show the garage: dialogs and Pro features. Each loads as its own
 // chunk, so the first screen downloads and runs less JavaScript. Once a signed-in garage is
@@ -48,11 +49,34 @@ export function preloadParts() {
   if (idle) idle(run, { timeout: 3000 }); else setTimeout(run, 1500);
 }
 
+// A part that fails to download (or to draw) shows a note with a Reload button instead of taking the
+// whole app down with it. Only a reload recovers: React.lazy and the browser remember the failure.
+class PartBoundary extends React.Component<{ children: React.ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <Snackbar open anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+        <Alert severity='error' variant='filled'
+          action={<Button color='inherit' size='small' onClick={() => window.location.reload()}>Reload</Button>}>
+          Part of the app didn't load. Check your connection, then reload.
+        </Alert>
+      </Snackbar>
+    );
+  }
+}
+
+// Wrap every lazy component in this (WhenOpened does it for dialogs).
+export function LazyPart({ fallback = null, children }: { fallback?: React.ReactNode; children: React.ReactNode }) {
+  return <PartBoundary><React.Suspense fallback={fallback}>{children}</React.Suspense></PartBoundary>;
+}
+
 // Mounts a lazy dialog the first time it opens, and keeps it mounted afterwards so its close
 // animation still plays. Until then nothing renders and nothing is downloaded.
 export function WhenOpened({ open, children }: { open: boolean; children: React.ReactNode }) {
   const [opened, setOpened] = React.useState(open);
   React.useEffect(() => { if (open) setOpened(true); }, [open]);
   if (!opened && !open) return null;
-  return <React.Suspense fallback={null}>{children}</React.Suspense>;
+  return <LazyPart>{children}</LazyPart>;
 }

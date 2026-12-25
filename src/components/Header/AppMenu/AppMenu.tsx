@@ -1,4 +1,5 @@
 import * as React from 'react';
+import IconButton from '@mui/material/IconButton';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import PedalBikeIcon from '@mui/icons-material/PedalBike';
@@ -20,7 +21,7 @@ export default function AppMenu({logout, onAccountDeleted, bikeList, addBikeOpen
         if (account && !account.canAddBike) openUpgrade('limit');
         else setAddBikeOpen(true);
     };
-    const [anchorEl, setAnchorEl] = React.useState<null | SVGSVGElement>(null);
+    const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
     const [ deleteBikeOpen, setDeleteBikeOpen ] = React.useState<boolean>(false);
     const [ reorderGarageOpen, setReorderGarageOpen ] = React.useState<boolean>(false);
     const [ installHelpOpen, setInstallHelpOpen ] = React.useState<boolean>(false);
@@ -32,16 +33,13 @@ export default function AppMenu({logout, onAccountDeleted, bikeList, addBikeOpen
     const installOption = useInstallOption();
     const open = Boolean(anchorEl);
 
-    const handleClick = (event: React.MouseEvent<SVGSVGElement>) => {
-        setAnchorEl(event.currentTarget);
-    };
-
-    const iconStyle ={
+    const buttonStyle = {
         color: "#FFF",
         padding: '13px 15px',
         background: 'red',
-        borderRadius: 8,
-        cursor: 'pointer',
+        borderRadius: '8px',
+        '&:hover': { background: 'red' },
+        '&.Mui-focusVisible': { outline: '2px solid var(--ink, #1c1c1c)', outlineOffset: '2px' },
         boxShadow: "0px 5px 5px -3px rgba(0,0,0,0.2),0px 8px 10px 1px rgba(0,0,0,0.14),0px 3px 14px 2px rgba(0,0,0,0.12)"
     }
 
@@ -58,7 +56,10 @@ export default function AppMenu({logout, onAccountDeleted, bikeList, addBikeOpen
 
     return (
     <div className='appMenuWrapper'>
-        <PedalBikeIcon style={iconStyle} onClick={handleClick} />
+        <IconButton id='app-menu-button' aria-label='Bike menu' aria-haspopup='menu' aria-expanded={open}
+            aria-controls={open ? 'app-menu' : undefined} sx={buttonStyle} onClick={(e) => setAnchorEl(e.currentTarget)}>
+            <PedalBikeIcon />
+        </IconButton>
         <Menu
             id="app-menu"
             anchorEl={anchorEl}
@@ -73,7 +74,7 @@ export default function AppMenu({logout, onAccountDeleted, bikeList, addBikeOpen
             }}
             onClose={() => setAnchorEl(null)}
             slotProps={{ list: {
-            'aria-labelledby': 'basic-button',
+            'aria-labelledby': 'app-menu-button',
             } }}
         >
             <MenuItem sx={menuItemStyle} onClick={() => { setAnchorEl(null); addBike();}}>Add a New Bike</MenuItem>

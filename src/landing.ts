@@ -33,6 +33,7 @@ export function listenForSignIn(onSignIn: () => void) {
   // landing/boot.js minds the links until the app is up; a click it caught opens sign-in now
   const w = window as Window & { setupsSignInReady?: boolean, setupsSignInClicked?: boolean };
   w.setupsSignInReady = true;
+  document.querySelectorAll('[data-signin][aria-busy]').forEach((el) => el.removeAttribute('aria-busy'));
   if (w.setupsSignInClicked) {
     w.setupsSignInClicked = false;
     onSignIn();

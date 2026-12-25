@@ -11,7 +11,8 @@ import {
 
 interface ISetupPickerProps {
   bike: IBike;
-  // saves the card's pending edits first, so setups read and overwrite the latest values
+  // saves the card's pending edits first, so setups read and overwrite the latest values;
+  // rejects if they couldn't be saved, which stops the action
   beforeChange?: () => Promise<void>;
 }
 
@@ -25,6 +26,9 @@ export default function SetupPicker({ bike, beforeChange }: ISetupPickerProps) {
   const [nameDialog, setNameDialog] = React.useState<NameDialog>(null);
   const [confirm, setConfirm] = React.useState<{ kind: 'switch' | 'delete'; setup: IBikeSetup } | null>(null);
   const [error, setError] = React.useState('');
+  // a ref as well as state: a second Enter can arrive before the first one's render
+  const naming = React.useRef(false);
+  const [busy, setBusy] = React.useState(false);
 
   if (!(account?.plan === 'pro' && account.billingEnabled)) return null;
 
@@ -60,16 +64,19 @@ export default function SetupPicker({ bike, beforeChange }: ISetupPickerProps) {
   };
 
   const submitName = async () => {
-    if (!nameDialog) return;
+    if (!nameDialog || naming.current) return;
     const name = nameDialog.value.trim();
     if (!name) { setNameDialog({ ...nameDialog, error: 'Give this setup a name' }); return; }
     if (name.length > 40) { setNameDialog({ ...nameDialog, error: 'Keep it to 40 characters' }); return; }
     const mode = nameDialog.mode;
+    naming.current = true;
+    setBusy(true);
     setLoading(true);
     try {
-      await beforeChange?.();
-      if (mode === 'save') await saveSetup(token, bike.bike_id, name);
-      else if (active) await renameSetup(token, active.bike_setup_id, name);
+      if (mode === 'save') {
+        await beforeChange?.();
+        await saveSetup(token, bike.bike_id, name);
+      } else if (active) await renameSetup(token, active.bike_setup_id, name);
       setNameDialog(null);
       await refreshSetups();
       if (mode === 'save') refreshBikes(); else setLoading(false);
@@ -77,6 +84,8 @@ export default function SetupPicker({ bike, beforeChange }: ISetupPickerProps) {
       setLoading(false);
       setNameDialog({ ...nameDialog, error: err?.message || 'Could not save that name' });
     }
+    naming.current = false;
+    setBusy(false);
   };
 
   return (
@@ -107,7 +116,7 @@ export default function SetupPicker({ bike, beforeChange }: ISetupPickerProps) {
         )}
       </Menu>
 
-      <Dialog open={!!nameDialog} onClose={() => setNameDialog(null)} maxWidth='xs' fullWidth>
+      <Dialog open={!!nameDialog} onClose={busy ? undefined : () => setNameDialog(null)} maxWidth='xs' fullWidth>
         <DialogTitle>{nameDialog?.mode === 'rename' ? 'Rename setup' : 'Save as new setup'}</DialogTitle>
         <DialogContent>
           {nameDialog?.mode === 'save' && (
@@ -129,8 +138,8 @@ export default function SetupPicker({ bike, beforeChange }: ISetupPickerProps) {
           )}
         </DialogContent>
         <DialogActions>
-          <Button color='inherit' onClick={() => setNameDialog(null)}>Cancel</Button>
-          <Button variant='contained' onClick={submitName}>{nameDialog?.mode === 'rename' ? 'Rename' : 'Save'}</Button>
+          <Button color='inherit' disabled={busy} onClick={() => setNameDialog(null)}>Cancel</Button>
+          <Button variant='contained' disabled={busy} onClick={submitName}>{nameDialog?.mode === 'rename' ? 'Rename' : 'Save'}</Button>
         </DialogActions>
       </Dialog>
 

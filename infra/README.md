@@ -8,7 +8,7 @@ AWS settings kept in the repo, so they can be checked or recreated.
 | `github-deploy-permissions.json` | Its inline policy `setupsbike-site-upload`: upload to the `setups.bike` bucket, nothing else. |
 | `codepipeline-setups.bike_bucket.json` | Backup of the old CodePipeline deploy, saved 2026-11-26 before it was deleted. |
 | `codebuild-SetupsDotBike_builder.json` | Backup of the CodeBuild project that pipeline ran. |
-| `buildspec.yaml` | The build steps it ran (was at the repo root). |
+| `buildspec.yaml` | The build steps it ran (was at the repo root). Its uploads match `deploy.yml`; keep them in step. |
 
 ## Going back to CodePipeline
 

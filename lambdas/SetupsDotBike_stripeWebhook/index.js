@@ -7,7 +7,8 @@
 //   - Each event id is recorded in stripe_event in the same transaction as the update,
 //     so a repeated delivery is ignored and a failed one is retried by Stripe.
 //   - The subscription is always re-read from Stripe instead of trusting the event's copy,
-//     so events arriving out of order can't leave a stale plan behind.
+//     so events arriving out of order can't leave a stale plan behind. Events for the same
+//     subscription take turns (a lock taken before that read), and so do events for the same user.
 //
 // A new subscriber (checkout.session.completed that turns Pro on) also gets one welcome email
 // through Resend with the plan, price, renewal interval, next renewal date and how to cancel
@@ -169,19 +170,21 @@ const periodEnd = (sub) => sub.current_period_end || sub.items?.data?.[0]?.curre
 // Returns what the welcome email needs when the user is now Pro through this subscription,
 // otherwise null.
 async function syncSubscription(stripe, db, subscriptionId, hintUserId) {
+  // Held until COMMIT. Without it, a slower request could read the subscription first and save it last.
+  await db.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [subscriptionId]);
   const sub = await stripe.subscriptions.retrieve(subscriptionId);
   const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
 
   // Find the user: by customer id first, then the app_user_id we put on the checkout.
   let { rows } = await db.query(
-    "SELECT app_user_id, stripe_subscription_id, plan_source, email_address, first_name FROM app_user WHERE stripe_customer_id = $1",
+    "SELECT app_user_id, stripe_subscription_id, plan_source, email_address, first_name FROM app_user WHERE stripe_customer_id = $1 FOR UPDATE",
     [customerId]
   );
   if (rows.length === 0) {
     const id = Number(hintUserId || sub.metadata?.app_user_id);
     if (Number.isInteger(id)) {
       ({ rows } = await db.query(
-        "SELECT app_user_id, stripe_subscription_id, plan_source, email_address, first_name FROM app_user WHERE app_user_id = $1",
+        "SELECT app_user_id, stripe_subscription_id, plan_source, email_address, first_name FROM app_user WHERE app_user_id = $1 FOR UPDATE",
         [id]
       ));
     }

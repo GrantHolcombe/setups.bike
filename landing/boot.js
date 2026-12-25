@@ -28,7 +28,9 @@
       // the app can't load: Clip In links go back to being plain links, a clicked one included
       script.onerror = function () {
         failed = true;
-        if (clicked) loc.href = clicked;
+        if (!clicked) return;
+        clicked.removeAttribute('aria-busy');
+        loc.href = clicked.href;
       };
     }
     // the app's CSS first (a failed file doesn't hold the app up), so it never shows unstyled
@@ -69,7 +71,9 @@
     if (!link || failed || win.setupsSignInReady || e.defaultPrevented) return;
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    clicked = link.href;
+    if (clicked) clicked.removeAttribute('aria-busy');
+    clicked = link;
+    link.setAttribute('aria-busy', 'true'); // shows the tap worked (landing.css) until the app is up
     win.setupsSignInClicked = true;
     start();
   });

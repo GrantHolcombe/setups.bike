@@ -7,6 +7,7 @@ const notify = (set: Set<Listener>) => set.forEach((l) => l());
 // ---- Service worker and updates ----
 
 let waiting: ServiceWorker | null = null;
+let applying = false; // the rider pressed Reload on the update notice
 const updateListeners = new Set<Listener>();
 
 const watchForWaiting = (reg: ServiceWorkerRegistration) => {
@@ -42,10 +43,15 @@ export function registerServiceWorker() {
       })
       .catch((err) => console.warn('Service worker registration failed', err));
 
-    // once the new version takes over, reload so the page uses it
+    // Once a new version takes over, reload so the page uses it. The very first install also takes
+    // over the page (clientsClaim), but that's the same version: reloading then would close a
+    // sign-in dialog the visitor is typing in.
+    let controlled = !!navigator.serviceWorker.controller;
     let reloading = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloading) return;
+      const firstInstall = !controlled && !applying;
+      controlled = true;
+      if (firstInstall || reloading) return;
       reloading = true;
       window.location.reload();
     });
@@ -68,6 +74,7 @@ export function useUpdateAvailable() {
 
 // Switches to the waiting version (the page reloads on controllerchange).
 export function applyUpdate() {
+  applying = true;
   if (waiting) waiting.postMessage({ type: 'SKIP_WAITING' });
   else window.location.reload();
 }

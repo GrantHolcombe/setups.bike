@@ -5,7 +5,7 @@
 // a token and a profile, and the token doesn't expire within a minute) or the address is a
 // shared setup (?s=) or a Stripe return (?checkout=, ?portal=). No network, never throws.
 // Keep it plain ES5: it runs before any polyfill. src/landing.test.ts tests it.
-(function (doc, loc, storage) {
+(function (doc, loc, win) {
   function inApp(search, stored, now) {
     if (/[?&](s|checkout|portal)=/.test(search)) return true;
     try {
@@ -20,6 +20,7 @@
     }
   }
   var stored = null;
-  try { stored = storage.getItem('setupsBikeSession'); } catch (e) { /* storage blocked */ }
+  // reading win.localStorage itself throws when site storage is blocked, so it stays inside the try
+  try { stored = win.localStorage.getItem('setupsBikeSession'); } catch (e) { /* storage blocked */ }
   if (inApp(loc.search, stored, Date.now())) doc.documentElement.className += ' in-app';
-})(document, location, window.localStorage);
+})(document, location, window);

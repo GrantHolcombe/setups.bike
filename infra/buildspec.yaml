@@ -20,7 +20,10 @@ phases:
       - npm run build
   post_build:
     commands:
-      - aws s3 cp --recursive --acl public-read ./build s3://setups.bike/
+      # same uploads as .github/workflows/deploy.yml: hashed assets first (kept for a year), then the
+      # rest, then the files that must never be cached
+      - aws s3 cp --recursive --acl public-read --cache-control="public, max-age=31536000, immutable" ./build/assets s3://setups.bike/assets/
+      - aws s3 cp --recursive --acl public-read --exclude "assets/*" --exclude index.html --exclude service-worker.js --exclude manifest.json ./build s3://setups.bike/
       - aws s3 cp --acl public-read --cache-control="max-age=0, no-cache, no-store, must-revalidate" ./build/index.html s3://setups.bike/
       # the service worker and manifest must never be cached, or app updates get stuck
       - aws s3 cp --acl public-read --cache-control="max-age=0, no-cache, no-store, must-revalidate" ./build/service-worker.js s3://setups.bike/

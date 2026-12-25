@@ -1,7 +1,8 @@
 import * as React from 'react';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material';
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material';
 import { KeyboardArrowUp, KeyboardArrowDown } from '@mui/icons-material';
 import { useAppContext, IBike } from '../../../App';
+import { ApiError, errorText, post } from '../../../billing';
 
 interface IReorderGarageProps {
     open: boolean;
@@ -13,7 +14,9 @@ interface IReorderGarageProps {
 export default function ReorderGarageModal({ open, closeModal, bikeList }: IReorderGarageProps) {
     const [tempList, setTempList] = React.useState<IBike[]>([]);
     const [hasChange, setHasChange] = React.useState<boolean>(false);
-    const { token, setLoading, refreshBikes } = useAppContext();
+    const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState('');
+    const { token, setLoading, refreshBikes, sessionExpired } = useAppContext();
 
     React.useEffect(() => {
         //work on copies numbered 1..n by list position: stored positions can have gaps
@@ -22,6 +25,7 @@ export default function ReorderGarageModal({ open, closeModal, bikeList }: IReor
         if (bikeList && open) {
             setTempList(bikeList.map((b, i) => ({ ...b, garage_order: i + 1 })));
             setHasChange(false);
+            setError('');
         }
     }, [bikeList, open]);
 
@@ -34,15 +38,23 @@ export default function ReorderGarageModal({ open, closeModal, bikeList }: IReor
     };
 
     const saveOrder = async () => {
-        const req = { token, bikeList: tempList.map((b) => ({ bike_id: b.bike_id, garage_order: b.garage_order })) };
-        setLoading(true);
-        closeModal();
-        await fetch('https://l7s3m81i09.execute-api.us-west-1.amazonaws.com/test/reorderGarage', { method: 'POST', body: JSON.stringify(req) });
-        refreshBikes();
+        setBusy(true);
+        setError('');
+        try {
+            await post('reorderGarage', { token, bikeList: tempList.map((b) => ({ bike_id: b.bike_id, garage_order: b.garage_order })) });
+            closeModal();
+            setLoading(true);
+            refreshBikes();
+        } catch (err) {
+            console.warn(err);
+            if (err instanceof ApiError && err.status === 401) sessionExpired();
+            setError(errorText(err, "The new order wasn't saved. Check your connection and try again."));
+        }
+        setBusy(false);
     };
 
     return (
-        <Dialog open={open} onClose={() => closeModal()} maxWidth='xs' fullWidth>
+        <Dialog open={open} onClose={busy ? undefined : () => closeModal()} maxWidth='xs' fullWidth>
             <DialogTitle>Reorder garage</DialogTitle>
             <DialogContent>
                 <Typography variant='body2' sx={{ mb: 1, color: 'text.secondary' }}>
@@ -64,10 +76,11 @@ export default function ReorderGarageModal({ open, closeModal, bikeList }: IReor
                         );
                     })}
                 </ol>
+                {error && <Alert severity='error' sx={{ mt: 2 }}>{error}</Alert>}
             </DialogContent>
             <DialogActions>
-                <Button color='inherit' onClick={() => closeModal()}>Cancel</Button>
-                <Button variant='contained' disabled={!hasChange} onClick={saveOrder}>Save order</Button>
+                <Button color='inherit' disabled={busy} onClick={() => closeModal()}>Cancel</Button>
+                <Button variant='contained' disabled={!hasChange || busy} onClick={saveOrder}>{busy ? 'Saving…' : 'Save order'}</Button>
             </DialogActions>
         </Dialog>
     );

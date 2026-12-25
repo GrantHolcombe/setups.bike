@@ -58,3 +58,38 @@ test('the iOS help explains Share > Add to Home Screen', () => {
   fireEvent.click(screen.getByText('Got it'));
   expect(onClose).toHaveBeenCalled();
 });
+
+describe('reloading when a service worker takes over', () => {
+  const original = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker');
+  const reload = vi.fn();
+  // a fresh copy of pwa.ts with a fake service worker container; returns "another worker took over"
+  const start = async (controller: object | null) => {
+    vi.resetModules();
+    vi.stubEnv('PROD', true);
+    const sw: any = Object.assign(new EventTarget(), {
+      controller, register: async () => Object.assign(new EventTarget(), { waiting: null, installing: null }),
+    });
+    Object.defineProperty(navigator, 'serviceWorker', { value: sw, configurable: true });
+    vi.stubGlobal('location', { ...window.location, reload });
+    (await import('./pwa')).registerServiceWorker();
+    return () => sw.dispatchEvent(new Event('controllerchange'));
+  };
+  afterEach(() => {
+    vi.unstubAllEnvs(); vi.unstubAllGlobals(); reload.mockClear();
+    if (original) Object.defineProperty(navigator, 'serviceWorker', original); else delete (navigator as any).serviceWorker;
+  });
+
+  test('not on the first install, but on the update after it', async () => {
+    const change = await start(null);
+    change();
+    expect(reload).not.toHaveBeenCalled();
+    change();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  test('once, when an update replaces the version in charge', async () => {
+    const change = await start({});
+    change(); change();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+});

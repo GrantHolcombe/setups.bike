@@ -9,7 +9,7 @@ import DeleteAccountDialog from './DeleteAccountDialog';
 const ctx = (): AppContent => ({
   loading: false, setLoading: vi.fn(), token: 'tok', refreshBikes: vi.fn(), account: undefined,
   refreshAccount: vi.fn(), openUpgrade: vi.fn(), manageBilling: vi.fn(), setups: [], refreshSetups: vi.fn(),
-  shares: [], refreshShares: vi.fn(),
+  shares: [], refreshShares: vi.fn(), sessionExpired: vi.fn(),
 });
 const withCtx = (ui: React.ReactElement) => render(<AppContext.Provider value={ctx()}>{ui}</AppContext.Provider>);
 const bikes: any[] = [
@@ -27,6 +27,40 @@ test('Add a bike: Save waits for both brand and model', () => {
   expect(save.disabled).toBe(true);
   fireEvent.change(screen.getByLabelText('Model'), { target: { value: 'Trance' } });
   expect(save.disabled).toBe(false);
+});
+
+describe('a request that fails keeps the dialog open and says so', () => {
+  const cases: [string, (close: () => void) => React.ReactElement, () => void, RegExp][] = [
+    ['add', (close) => <AddBikeModal open closeModal={close} />, () => {
+      fireEvent.change(screen.getByLabelText('Brand'), { target: { value: 'Giant' } });
+      fireEvent.change(screen.getByLabelText('Model'), { target: { value: 'Trance' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    }, /wasn't added/],
+    ['retire', (close) => <DeleteBikeModal open closeModal={close} bikeList={bikes} />, () => {
+      fireEvent.click(screen.getByLabelText('Giant Trance'));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove bike' }));
+    }, /Nothing was removed/],
+    ['reorder', (close) => <ReorderGarageModal open closeModal={close} bikeList={bikes} />, () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Move Santa Cruz Nomad up' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save order' }));
+    }, /wasn't saved/],
+  ];
+  test.each(cases)('%s', async (_name, dialog, submit, message) => {
+    const close = vi.fn();
+    global.fetch = vi.fn().mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ error: 'x failed' }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ([]) }) as any;
+    withCtx(dialog(close));
+    submit();
+    await screen.findByText(message);
+    const button = screen.getByRole('button', { name: /^(Save|Remove bike|Save order)$/ });
+    fireEvent.click(button); // a server error, then it works
+    await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(2));
+    await screen.findByText(message);
+    expect(close).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    await waitFor(() => expect(close).toHaveBeenCalled());
+  });
 });
 
 test('Retire bikes: the red button counts the bikes picked', () => {

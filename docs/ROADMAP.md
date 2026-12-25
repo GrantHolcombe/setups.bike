@@ -232,6 +232,9 @@ rate, freemium, Customer Portal, Smart Retries):
       read, Prices read, Subscriptions read (the only calls the code makes). Done 2026-11-19:
       restricted live key in all three Lambdas and the live webhook secret in stripeWebhook,
       checked by prefix; a real $2.99 purchase and cancel went through the live webhook.
+      Since the double-checkout fix, createCheckoutSession also needs Customers **write** (it makes
+      the customer first), and deleteAccount needs Subscriptions write and Checkout Sessions write.
+      Done 2026-12-24: the live key (all four Lambdas share it) has both, with the same key value.
 
 - [x] **Stale test-mode Stripe ids** (only user 1 has any). Done 2026-11-18: createCheckoutSession
       and createPortalSession now check the stored customer still exists in the current mode;

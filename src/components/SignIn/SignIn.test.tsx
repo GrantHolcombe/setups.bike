@@ -23,11 +23,11 @@ const mockFetch = (...responses: Array<[number, object]>) => {
 
 const props = () => ({ open: true, onClose: vi.fn(), onGoogle: vi.fn(), onSignedIn: vi.fn(), signupSource: { utm_source: 'sticker' } });
 
-test('Sign in: Continue with Google closes the dialog and starts Google', () => {
+test('Sign in: Continue with Google starts Google, and is not a cancel (which drops a pending copy)', () => {
   const p = props();
   render(<SignInDialog {...p} />);
   fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
-  expect(p.onClose).toHaveBeenCalled();
+  expect(p.onClose).not.toHaveBeenCalled();
   expect(p.onGoogle).toHaveBeenCalled();
 });
 
@@ -204,6 +204,21 @@ describe('Sign in with a passkey', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in with a passkey' }));
     await screen.findByText(/isn't on a Setups.Bike account anymore/);
     expect(p.onSignedIn).not.toHaveBeenCalled();
+  });
+
+  test('autofill is offered again after the button is cancelled', async () => {
+    (window as any).PublicKeyCredential.isConditionalMediationAvailable = async () => true;
+    get.mockImplementation((o: any) => new Promise((_, reject) => {
+      if (o.mediation === 'conditional') o.signal.addEventListener('abort', () => reject(new DOMException('', 'AbortError')));
+      else reject(new DOMException('', 'NotAllowedError'));
+    }));
+    mockFetch([200, { challenge: 'AQID' }], [200, { challenge: 'AQID' }], [200, { challenge: 'AQID' }]);
+    render(<SignInDialog {...props()} />);
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in with a passkey' }));
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(3));
+    expect(get.mock.calls.map((c) => c[0].mediation)).toEqual(['conditional', undefined, 'conditional']);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   test('autofill: the email field waits for a passkey, and sending a code cancels it quietly', async () => {

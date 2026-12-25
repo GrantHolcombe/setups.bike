@@ -2,7 +2,7 @@
 // Deletes the signed-in user's account and everything it owns, from the app's menu (card "Sign-in 4";
 // Apple's App Store rule 5.1.1(v) requires in-app deletion). Same result as
 // db/maintenance/delete_user.sql, in this order:
-//   1. Stripe: an active subscription is cancelled now (no refund; see the Refund Policy). If that
+//   1. Stripe: every running subscription is cancelled now (no refund; see the Refund Policy). If that
 //      fails, nothing is deleted, so nobody keeps paying for an account that's gone. The Stripe
 //      customer is kept, as Stripe keeps payment records for tax and accounting anyway.
 //   2. Each sign-in method's cleanup (see PROVIDER_CLEANUP; nothing for Google or email, Apple's
@@ -98,6 +98,31 @@ const PROVIDER_CLEANUP = {
 
 const STOPPED = new Set(["canceled", "incomplete_expired"]);
 
+// Cancels everything that could still charge the user: the subscription we know of, plus any other on
+// their Stripe customer (two checkouts paid at once), after closing checkouts that are still open.
+async function cancelSubscriptions(user) {
+  const { stripe_subscription_id: known, stripe_customer_id: customer } = user;
+  const results = [];
+  if (customer) {
+    if (!process.env.STRIPE_SECRET_KEY) throw new Error("STRIPE_SECRET_KEY is not set");
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    try {
+      for await (const open of stripe.checkout.sessions.list({ customer, status: "open", limit: 100 })) {
+        await stripe.checkout.sessions.expire(open.id).catch((err) => console.warn("session not expired:", err.message));
+      }
+      for await (const sub of stripe.subscriptions.list({ customer, status: "all", limit: 100 })) {
+        if (sub.id === known || STOPPED.has(sub.status)) continue;
+        await stripe.subscriptions.cancel(sub.id);
+        results.push("cancelled another");
+      }
+    } catch (err) {
+      if (!err || err.code !== "resource_missing") throw err; // e.g. a sandbox customer after going live
+    }
+  }
+  results.unshift(await cancelSubscription(known));
+  return results.join(", ");
+}
+
 async function cancelSubscription(subscriptionId) {
   if (!subscriptionId) return "none";
   if (!process.env.STRIPE_SECRET_KEY) throw new Error("STRIPE_SECRET_KEY is not set");
@@ -114,13 +139,36 @@ async function cancelSubscription(subscriptionId) {
   return "cancelled";
 }
 
+async function findContactId(call, email) {
+  let after;
+  for (let page = 0; page < 50; page++) {
+    const res = await call("GET", `?limit=100${after ? `&after=${after}` : ""}`);
+    if (!res.ok) throw new Error(`Resend ${res.status} ${(await res.text()).slice(0, 200)}`);
+    const { data = [], has_more: more } = await res.json();
+    const hit = data.find((c) => (c.email || "").toLowerCase() === email.toLowerCase());
+    if (hit) return hit.id;
+    if (!more || !data.length) return null;
+    after = data[data.length - 1].id;
+  }
+  throw new Error("Resend: too many contacts to search");
+}
+
 async function removeResendContact(email) {
   const key = process.env.RESEND_API_KEY;
   if (!key || !email) return "skipped";
-  const res = await fetch("https://api.resend.com/contacts/" + encodeURIComponent(email), {
-    method: "DELETE",
-    headers: { Authorization: `Bearer ${key}`, "User-Agent": "setups-bike/1.0" }
+  const call = (method, path) => fetch("https://api.resend.com/contacts" + path, {
+    method,
+    headers: { Authorization: `Bearer ${key}`, "User-Agent": "setups-bike/1.0" },
+    signal: AbortSignal.timeout(5000)
   });
+  let res = await call("DELETE", "/" + encodeURIComponent(email));
+  if (res.status === 422) {
+    // some addresses (e.g. with a "+") aren't accepted in the URL: find the contact's id
+    // (the same as emailPrefs)
+    const id = await findContactId(call, email);
+    if (!id) return "not on Resend";
+    res = await call("DELETE", "/" + id);
+  }
   if (res.ok || res.status === 404) return res.ok ? "removed" : "not on Resend";
   throw new Error(`Resend ${res.status} ${(await res.text()).slice(0, 200)}`);
 }
@@ -145,7 +193,7 @@ exports.handler = async (event) => {
   try {
     await client.connect();
     const user = (await client.query(
-      "SELECT app_user_id, email_address, stripe_subscription_id FROM app_user WHERE app_user_id = $1",
+      "SELECT app_user_id, email_address, stripe_customer_id, stripe_subscription_id FROM app_user WHERE app_user_id = $1",
       [userId]
     )).rows[0];
     if (!user) {
@@ -154,7 +202,7 @@ exports.handler = async (event) => {
     }
 
     try {
-      console.log("delete: user", userId, "subscription", await cancelSubscription(user.stripe_subscription_id));
+      console.log("delete: user", userId, "subscription", await cancelSubscriptions(user));
     } catch (err) {
       console.error("delete: Stripe cancel failed for user", userId, String(err));
       return reply(502, { error: "We couldn't cancel your Pro subscription, so nothing was deleted. Try again in a minute." });
@@ -197,3 +245,6 @@ exports.handler = async (event) => {
     await client.end().catch(() => {});
   }
 };
+
+// For tests.
+exports._test = { cancelSubscriptions, removeResendContact };

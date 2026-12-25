@@ -45,6 +45,33 @@ async function usableCustomer(stripe, db, userId, customerId) {
   return null;
 }
 
+// The user's one Stripe customer, made (and saved) before their first checkout, so every session and
+// subscription they start hangs off the same customer.
+async function ensureCustomer(stripe, db, userId, user) {
+  const existing = await usableCustomer(stripe, db, userId, user.stripe_customer_id);
+  if (existing) return existing;
+  const customer = await stripe.customers.create({
+    email: user.email_address,
+    metadata: { app_user_id: String(userId) }
+  });
+  await db.query("UPDATE app_user SET stripe_customer_id = $2 WHERE app_user_id = $1", [userId, customer.id]);
+  return customer.id;
+}
+
+// Closes checkouts left open in other tabs, then says whether the customer already pays for Pro
+// (paid a moment ago, and the webhook hasn't turned it on yet). In that order: a checkout that can't
+// be closed because it was just paid shows up as a subscription.
+const PAYING = new Set(["active", "trialing", "past_due"]);
+async function alreadyPaying(stripe, customer) {
+  for await (const open of stripe.checkout.sessions.list({ customer, status: "open", limit: 100 })) {
+    await stripe.checkout.sessions.expire(open.id).catch((err) => console.warn("session not expired:", err.message));
+  }
+  for await (const sub of stripe.subscriptions.list({ customer, status: "all", limit: 100 })) {
+    if (PAYING.has(sub.status)) return true;
+  }
+  return false;
+}
+
 const PRICE_LOOKUP_KEYS = { month: "pro_monthly", year: "pro_yearly" };
 
 // One database connection per warm Lambda container, reused across calls instead of opening a
@@ -116,6 +143,41 @@ const userIdFrom = async (token) => {
   }
 };
 
+async function startCheckout(stripe, client, userId, interval, lookupKey) {
+  const { rows } = await client.query(
+    "SELECT email_address, plan, stripe_customer_id FROM app_user WHERE app_user_id = $1 FOR UPDATE",
+    [userId]
+  );
+  if (rows.length === 0) return reply(401, { error: "Please sign in again" });
+  const user = rows[0];
+  if (user.plan === "pro") return reply(409, { error: "You're already on Pro", code: "ALREADY_PRO" });
+  const customer = await ensureCustomer(stripe, client, userId, user);
+  if (await alreadyPaying(stripe, customer)) {
+    return reply(409, { error: "You're already on Pro. It can take a minute to show up.", code: "ALREADY_PRO" });
+  }
+
+  const prices = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
+  if (prices.data.length === 0) {
+    console.error("No active Stripe price with lookup key", lookupKey);
+    return reply(500, { error: "Payments aren't set up yet" });
+  }
+
+  const session = await stripe.checkout.sessions.create({
+    mode: "subscription",
+    line_items: [{ price: prices.data[0].id, quantity: 1 }],
+    // Lets the webhook match the payment to this user.
+    client_reference_id: String(userId),
+    customer,
+    subscription_data: { metadata: { app_user_id: String(userId) } },
+    metadata: { app_user_id: String(userId) },
+    allow_promotion_codes: true,
+    success_url: `${APP_URL}/?checkout=success`,
+    cancel_url: `${APP_URL}/?checkout=cancel`
+  });
+  console.log("checkout session for user", userId, interval);
+  return reply(200, { url: session.url });
+}
+
 exports.handler = async (event) => {
   let body;
   try {
@@ -137,39 +199,13 @@ exports.handler = async (event) => {
   const client = newClient();
   try {
     await client.connect();
-    const { rows } = await client.query(
-      "SELECT email_address, plan, stripe_customer_id FROM app_user WHERE app_user_id = $1",
-      [userId]
-    );
-    if (rows.length === 0) return reply(401, { error: "Please sign in again" });
-    const user = rows[0];
-    if (user.plan === "pro") return reply(409, { error: "You're already on Pro", code: "ALREADY_PRO" });
-    const customerId = await usableCustomer(stripe, client, userId, user.stripe_customer_id);
-
-    const prices = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
-    if (prices.data.length === 0) {
-      console.error("No active Stripe price with lookup key", lookupKey);
-      return reply(500, { error: "Payments aren't set up yet" });
-    }
-
-    const session = await stripe.checkout.sessions.create({
-      mode: "subscription",
-      line_items: [{ price: prices.data[0].id, quantity: 1 }],
-      // Lets the webhook match the payment to this user.
-      client_reference_id: String(userId),
-      // Reuse the Stripe customer if they've paid before; otherwise prefill their email.
-      ...(customerId
-        ? { customer: customerId }
-        : { customer_email: user.email_address }),
-      subscription_data: { metadata: { app_user_id: String(userId) } },
-      metadata: { app_user_id: String(userId) },
-      allow_promotion_codes: true,
-      success_url: `${APP_URL}/?checkout=success`,
-      cancel_url: `${APP_URL}/?checkout=cancel`
-    });
-    console.log("checkout session for user", userId, body.interval);
-    return reply(200, { url: session.url });
+    // The row stays locked until the session exists, so two checkouts started together take turns.
+    await client.query("BEGIN");
+    const out = await startCheckout(stripe, client, userId, body.interval, lookupKey);
+    await client.query("COMMIT");
+    return out;
   } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
     console.error(err);
     return reply(500, { error: "Couldn't start checkout" });
   } finally {

@@ -23,9 +23,9 @@ test.afterAll(async ({ request }) => {
 });
 
 async function addBike(request: APIRequestContext, model: string, settings: Record<string, number> = {}) {
-  const add = await request.post(`${API}/AddBike?${new URLSearchParams({ token, brand: TEST_BRAND, model })}`);
+  const add = await request.post(`${API}/AddBike`, { data: { token, brand: TEST_BRAND, model } });
   expect(add.status()).toBe(200);
-  const bikes = await (await request.get(`${API}/getBikes`, { params: { token } })).json();
+  const bikes = await (await request.post(`${API}/getBikes`, { data: { token } })).json();
   const bike = bikes.find((b: any) => b.brand === TEST_BRAND && b.model === model);
   if (Object.keys(settings).length) {
     const params = new URLSearchParams({ bike_id: String(bike.bike_id), token });
@@ -297,7 +297,7 @@ test('email preferences: the menu switch saves, and the one-time prompt saves an
   await dialog.getByRole('button', { name: 'Done' }).click();
 
   // a never-asked account (faked in the account response) sees the prompt; "No thanks" saves off
-  await page.route('**/test/account?**', async (route) => {
+  await page.route('**/test/account', async (route) => {
     try {
       const res = await route.fetch();
       const json = { ...(await res.json()), marketingEmails: null };
@@ -323,7 +323,7 @@ test('email preferences: the menu switch saves, and the one-time prompt saves an
 // and interval. The test account is comped Pro, so a Free account is faked; no plan is chosen,
 // so no checkout starts.
 test('go pro: the renewal terms sit right above the plan buttons', async ({ page }) => {
-  await page.route('**/test/account?**', async (route) => {
+  await page.route('**/test/account', async (route) => {
     try {
       const res = await route.fetch();
       const json = { ...(await res.json()), plan: 'free', planSource: null, billingEnabled: true, canManageBilling: false };

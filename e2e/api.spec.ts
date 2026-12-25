@@ -8,14 +8,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 test.describe('API without a valid token', () => {
   const bad = 'not-a-real-token';
 
-  for (const path of ['getBikes', 'account']) {
-    test(`GET /${path} is 401`, async ({ request }) => {
-      const res = await request.get(`${API}/${path}`, { params: { token: bad } });
-      expect(res.status()).toBe(401);
-    });
-  }
-
-  for (const path of ['DeleteBike', 'reorderGarage', 'updateBike', 'bikeSetups', 'rideNotes', 'checkout', 'portal', 'emailPrefs', 'deleteAccount']) {
+  for (const path of ['getBikes', 'account', 'AddBike', 'DeleteBike', 'reorderGarage', 'updateBike', 'bikeSetups', 'rideNotes', 'checkout', 'portal', 'emailPrefs', 'deleteAccount']) {
     test(`POST /${path} is 401`, async ({ request }) => {
       const res = await request.post(`${API}/${path}`, { data: { token: bad, action: 'list' } });
       expect(res.status()).toBe(401);

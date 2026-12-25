@@ -94,8 +94,16 @@ const userIdFrom = async (token) => {
   }
 };
 
+// Input comes in the JSON body. The query string is still read for installed copies of the app from
+// before December 2026; stop once they're gone, since addresses (with the token) can end up in logs.
+const input = (event) => {
+  let body = {};
+  try { body = JSON.parse(event.body || "{}"); } catch { body = {}; }
+  return { ...(event.queryStringParameters || {}), ...(body && typeof body === "object" ? body : {}) };
+};
+
 exports.handler = async (event) => {
-  const { token, brand, model } = event.queryStringParameters || {};
+  const { token, brand, model } = input(event);
   const userId = await userIdFrom(token);
   if (userId === null) return reply(401, { error: "Please sign in again" });
 
