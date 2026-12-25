@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import App from './App';
 
@@ -59,6 +59,27 @@ describe('signed in', () => {
     expect(await screen.findByText('Trance')).toBeTruthy();
     // the token is never in an address
     expect((global.fetch as any).mock.calls.filter(([u]: any) => String(u).includes('token='))).toEqual([]);
+  });
+
+  test('the garage is requested once at startup, and again when back online if it never loaded', async () => {
+    const requests = () => (global.fetch as any).mock.calls.filter(([u]: any) => String(u).endsWith('/getBikes')).length;
+    answers = { getBikes: () => [200, [bike]], account: () => [200, { ...account, plan: 'free' }], sharedSetups: () => [200, { shares: [] }] };
+    await open();
+    await screen.findByText('Trance');
+    expect(requests()).toBe(1);
+    cleanup();
+
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    answers.getBikes = () => { throw new TypeError('Failed to fetch'); };
+    await open();
+    await screen.findByText("Your garage hasn't loaded.");
+    expect(requests()).toBe(1);
+    answers.getBikes = () => [200, [bike]];
+    online.mockReturnValue(true);
+    fireEvent(window, new Event('online'));
+    expect(await screen.findByText('Trance')).toBeTruthy();
+    expect(requests()).toBe(2);
+    online.mockRestore();
   });
 
   test('the bike menu is a labelled button', async () => {

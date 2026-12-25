@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext, createContext } from 'react';
+import React, { useRef, useState, useEffect, useContext, createContext } from 'react';
 import { useGoogleLogin, useGoogleOAuth, googleLogout } from '@react-oauth/google';
 import { jwtDecode } from 'jwt-decode';
 import './App.css';
@@ -417,9 +417,12 @@ function App() {
     if (isAauthenticated && bikes) preloadParts();
   }, [isAauthenticated, bikes]);
 
-  //back online with a signed-in garage that never loaded: try again
+  //back online with a signed-in garage that never loaded: try again. Only after being offline: at
+  //startup the sign-in effect below already loads it
+  const wasOffline = useRef(false);
   useEffect(() => {
-    if (!offline && jwt !== "" && !bikes) getBikes();
+    if (wasOffline.current && !offline && jwt !== "" && !bikes) getBikes();
+    wasOffline.current = offline;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offline]);
 
