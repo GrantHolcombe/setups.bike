@@ -112,7 +112,8 @@ Every modal is an MUI `Dialog`. Don't use `Modal` with a hand-positioned `Box`.
 
 | Situation | Pattern |
 |---|---|
-| Blocking work (switching setups, loading the garage) | `LoadingOverlay` (green radio spinner on a dimmed screen) |
+| Blocking work (switching setups, loading the garage for the first time on a device) | `LoadingOverlay` (green radio spinner on a dimmed screen) |
+| Refreshing a garage that's already showing (last visit's copy) | Nothing on screen unless it fails; then a red snackbar with Retry, or the offline banner, says the settings are from the last visit |
 | Loading inside a dialog | `<Spinner />` centered in the content |
 | Background saves on a card | Small "Saving… / Saved / Couldn't save · Retry" note by the bike name; "Saved" clears after 2 s |
 | A field that failed to save | Red outline (`.saveFailed`) until a save succeeds |

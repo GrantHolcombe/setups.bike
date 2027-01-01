@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { ApiError, post } from '../../billing';
+import { saveBikeChanges } from '../../savedGarage';
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 type Changes = Record<string, number>;
@@ -50,8 +51,10 @@ export default function useBikeSaver(bikeId: number, token: string, onExpired?: 
     pending.current = {};
     inFlight.current.push(changes);
     setState('saving');
+    const { token: sentWith } = latest.current;
     try {
-      await post('updateBike', { token: latest.current.token, bike_id: bikeId, ...changes }, { keepalive: true });
+      await post('updateBike', { token: sentWith, bike_id: bikeId, ...changes }, { keepalive: true });
+      saveBikeChanges(sentWith, bikeId, changes);
       const at = Date.now();
       recent.current = [...recent.current.filter((r) => r.at > at - 60_000), { at, changes }];
       setFailed((f) => f.filter((k) => !(k in changes)));
