@@ -25,10 +25,13 @@ export default function SettingInput({ id, name, value, onChange, onCommit, clas
   const current = Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0;
   const [text, setText] = React.useState<string>(String(current));
   const focused = React.useRef(false);
+  //typed in since it was focused
+  const edited = React.useRef(false);
 
-  //follow outside changes (a reloaded garage, an applied setup) while not being edited
+  //follow outside changes (a reloaded garage, an applied setup) unless the rider is typing. Focus
+  //alone doesn't stop it: leaving the field would then save the old value over the new one
   React.useEffect(() => {
-    if (!focused.current) setText(String(current));
+    if (!edited.current) setText(focused.current && current === 0 ? '' : String(current));
   }, [current]);
 
   return (
@@ -45,6 +48,7 @@ export default function SettingInput({ id, name, value, onChange, onCommit, clas
       value={text}
       onFocus={() => {
         focused.current = true;
+        edited.current = false;
         if (text === '0') setText('');
       }}
       onKeyDown={(e) => {
@@ -53,13 +57,16 @@ export default function SettingInput({ id, name, value, onChange, onCommit, clas
         if (e.key === 'ArrowDown' && Number(text || 0) <= 0) e.preventDefault();
       }}
       onChange={(e) => {
+        edited.current = true;
         const raw = clean(e.target.value);
         setText(raw);
         if (raw !== '') onChange(name, Math.max(0, parseInt(raw, 10)));
       }}
       onBlur={() => {
         focused.current = false;
-        const next = text === '' ? current : Math.max(0, parseInt(text, 10));
+        const typed = edited.current;
+        edited.current = false;
+        const next = !typed || text === '' ? current : Math.max(0, parseInt(text, 10));
         setText(String(next));
         onChange(name, next);
         onCommit(name, next);

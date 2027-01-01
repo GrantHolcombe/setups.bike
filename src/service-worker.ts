@@ -7,7 +7,8 @@
 //  - Precaches the app shell (index.html, JS, CSS) so the app opens fast and opens offline.
 //  - Caches same-origin images (logos, tokens, icons).
 //  - NEVER caches API calls or Google sign-in: those are other origins and aren't routed here,
-//    so they always go to the network and garage data is always fresh.
+//    so they always go to the network. (The app itself keeps last visit's garage to show while
+//    the current one loads: src/savedGarage.ts.)
 //  - A new version waits until the app asks it to take over ("New version available · Reload").
 
 import { clientsClaim } from 'workbox-core';

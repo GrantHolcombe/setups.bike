@@ -69,6 +69,7 @@ describe('signed in', () => {
     await screen.findByText('Trance');
     expect(requests()).toBe(1);
     cleanup();
+    localStorage.clear();
 
     const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
     answers.getBikes = () => { throw new TypeError('Failed to fetch'); };
@@ -94,10 +95,145 @@ describe('signed in', () => {
     await screen.findByText('Trance');
     expect(screen.getByRole('button', { name: 'Log ride' })).toBeTruthy();
     cleanup();
+    localStorage.clear();
 
     answers.account = () => [500, {}];
     await open();
     expect(await screen.findByText('Trance')).toBeTruthy();
+  });
+
+  describe("last visit's garage", () => {
+    const tire = () => (document.querySelector('input[name="front_tire"]') as HTMLInputElement)?.value;
+    const kept = () => JSON.parse(localStorage.getItem('setupsBikeGarage') || 'null');
+    const wait = (ms = 30) => act(async () => { await new Promise((r) => setTimeout(r, ms)); });
+    const keep = (over = {}) => localStorage.setItem('setupsBikeGarage', JSON.stringify({
+      v: 1, userId: 9, bikes: [{ ...bike, front_tire: 25 }], account, setups: [], shares: [], ...over,
+    }));
+    const gate = () => { let open!: () => void; const held = new Promise<void>((r) => { open = r; }); return { held, open }; };
+    beforeEach(() => {
+      answers = {
+        getBikes: () => [200, [{ ...bike, front_tire: 28 }]], account: () => [200, account],
+        sharedSetups: () => [200, { shares: [] }], bikeSetups: () => [200, { setups: [] }],
+      };
+    });
+
+    test('shows at once with its Pro rows and no spinner, then the current one replaces it', async () => {
+      keep();
+      const { held, open: release } = gate();
+      await open(() => held);
+      expect(tire()).toBe('25');
+      expect(screen.getByRole('button', { name: 'Log ride' })).toBeTruthy();
+      expect(screen.queryByLabelText('Loading')).toBeNull();
+      release();
+      await wait();
+      expect(tire()).toBe('28');
+      expect(kept().bikes[0].front_tire).toBe(28);
+      expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+    });
+
+    test("another rider's copy is never shown", async () => {
+      keep({ userId: 8 });
+      await open((path) => (path === 'getBikes' ? new Promise(() => {}) : undefined));
+      expect(tire()).toBeUndefined();
+      expect(screen.getByText('Opening your garage…')).toBeTruthy();
+    });
+
+    test('a setting changed before the current garage arrives is saved and kept, here and for next time', async () => {
+      keep();
+      const { held, open: release } = gate();
+      await open((path) => (path === 'getBikes' ? held : undefined));
+      const input = document.querySelector('input[name="front_tire"]')!;
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: '31' } });
+      fireEvent.blur(input);
+      await wait(900);
+      expect(kept().bikes[0].front_tire).toBe(31);
+      release();
+      await wait();
+      expect(tire()).toBe('31');
+      expect(kept().bikes[0].front_tire).toBe(31);
+    });
+
+    test('offline it stays, says so, and refreshes when back online', async () => {
+      keep();
+      const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      const current = answers.getBikes;
+      answers.getBikes = answers.account = () => { throw new TypeError('Failed to fetch'); };
+      await open();
+      expect(await screen.findByText(/settings from your last visit/)).toBeTruthy();
+      expect(tire()).toBe('25');
+      answers.getBikes = current;
+      answers.account = () => [200, account];
+      online.mockReturnValue(true);
+      fireEvent(window, new Event('online'));
+      await wait();
+      expect(tire()).toBe('28');
+      online.mockRestore();
+    });
+
+    test('a refresh that fails says the settings are old and offers Retry', async () => {
+      keep();
+      const current = answers.getBikes;
+      answers.getBikes = () => [500, {}];
+      await open();
+      expect(await screen.findByText(/Couldn't refresh your garage/)).toBeTruthy();
+      expect(tire()).toBe('25');
+      answers.getBikes = current;
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      await wait();
+      expect(tire()).toBe('28');
+    });
+
+    test('a slow first answer does not replace a newer one', async () => {
+      keep();
+      const { held, open: release } = gate();
+      let asked = 0;
+      await open((path) => (path === 'getBikes' && ++asked === 1 ? held : undefined));
+      fireEvent(window, new Event('offline'));
+      fireEvent(window, new Event('online'));
+      await wait();
+      expect(tire()).toBe('28');
+      answers.getBikes = () => [200, [{ ...bike, front_tire: 10 }]];
+      release();
+      await wait();
+      expect(asked).toBe(2);
+      expect(tire()).toBe('28');
+      expect(kept().bikes[0].front_tire).toBe(28);
+    });
+
+    test('logging out removes it, and an answer that arrives later does not bring it back', async () => {
+      keep();
+      const { held, open: release } = gate();
+      await open((path) => (path === 'getBikes' ? held : undefined));
+      await wait();
+      fireEvent.click(screen.getByRole('button', { name: 'Bike menu' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: /log ?out/i }));
+      expect(kept()).toBeNull();
+      release();
+      await wait();
+      expect(kept()).toBeNull();
+      expect(tire()).toBeUndefined();
+    });
+
+    test('a refused sign-in removes it', async () => {
+      keep();
+      answers.getBikes = answers.account = () => [401, {}];
+      await open();
+      await wait();
+      expect(kept()).toBeNull();
+      expect(tire()).toBeUndefined();
+    });
+
+    test('the news question waits for the current account', async () => {
+      keep({ account: { ...account, marketingEmails: null } });
+      const { held, open: release } = gate();
+      await open((path) => (path === 'account' ? held : undefined));
+      await wait(100);
+      expect(screen.queryByText(/Want news from/)).toBeNull();
+      release();
+      await wait(100);
+      expect(screen.queryByText(/Want news from/)).toBeNull();
+    });
   });
 
   test('the bike menu is a labelled button', async () => {

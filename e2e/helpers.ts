@@ -35,9 +35,11 @@ export async function removeTestBikes(request: APIRequestContext, token: string)
   expect(del.status()).toBe(200);
 }
 
-// Waits for the full-screen loading spinner to go away.
+// Waits for the full-screen loading spinner to go away, and for the server's garage to replace the
+// copy kept from the last visit (so tests check what was really saved).
 export async function waitIdle(page: Page) {
   await expect(page.locator('div[role="status"][aria-live="polite"]')).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.locator('.cardWrapper[aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
 }
 
 // Opens the garage and waits for it to load.

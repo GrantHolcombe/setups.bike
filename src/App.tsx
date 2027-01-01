@@ -13,6 +13,7 @@ import { LoadingOverlay } from './components/Spinner';
 import { EmailPrompt, LazyPart, NameDialog, PasskeyOffer, SharedSetupView, SignInDialog, UpgradeDialog, WhenOpened, preloadParts } from './lazy';
 import { deviceCanMakePasskeys, listPasskeys, offerDismissed, passkeysSupported } from './passkeys';
 import { profileFromToken } from './signin';
+import { SESSION_KEY, clearGarage, loadGarage, saveGarage } from './savedGarage';
 import { applyUpdate, useUpdateAvailable } from './pwa';
 import { readSignupSource } from './signupSource';
 import { listenForSignIn, syncLanding, takeSignInParam } from './landing';
@@ -164,7 +165,6 @@ export const useAppContext = () => useContext(AppContext)
 const ACCOUNT_WAIT_MS = 3000;
 
 //signed-in session kept across page reloads, until the app token expires
-const SESSION_KEY = 'setupsBikeSession';
 interface ISession {
   token: string,
   profile: IProfile
@@ -173,11 +173,12 @@ interface ISession {
 const loadSession = (): ISession | null => {
   try {
     const session: ISession = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
-    if (!session?.token || !session.profile) return null;
+    if (!session?.token || !session.profile) { clearGarage(); return null; }
     const { exp } = jwtDecode<{ exp?: number }>(session.token);
     //treat tokens that expire within a minute as already expired
     if (!exp || exp * 1000 < Date.now() + 60_000) {
       localStorage.removeItem(SESSION_KEY);
+      clearGarage();
       return null;
     }
     return session;
@@ -189,13 +190,15 @@ const loadSession = (): ISession | null => {
 const saveSession = (session: ISession | null) => {
   try {
     if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    else localStorage.removeItem(SESSION_KEY);
+    else { localStorage.removeItem(SESSION_KEY); clearGarage(); }
   } catch {
     //storage blocked (private mode etc.): the session just won't survive a reload
   }
 }
 
 const savedSession = loadSession();
+//what the garage looked like last time: shown at once, while the current one loads behind it
+const savedGarage = savedSession && loadGarage(savedSession.token);
 
 //Stripe sends people back with ?checkout=success|cancel or ?portal=return; read it once and
 //tidy the address bar so a reload doesn't repeat the message
@@ -223,12 +226,16 @@ function App() {
   const [profile, setProfile] = useState<IProfile | undefined>(savedSession?.profile);
   const [isAauthenticated, setIsAuthenticated] = useState<boolean>(!!savedSession);
   const [jwt, setJwt] = useState<string>(savedSession?.token || "");
-  const [bikes, setBikes] = useState<Array<IBike>>();
+  const [bikes, setBikes] = useState<Array<IBike> | undefined>(savedGarage?.bikes);
+  //the garage on screen is last visit's copy; the current one hasn't arrived yet
+  const [fromLastVisit, setFromLastVisit] = useState(!!savedGarage);
   const [bikesAsOf, setBikesAsOf] = useState(0);
-  //a saved session starts loading its garage right away
-  const [isLoading, setIsLoading] = useState<boolean>(!!savedSession);
+  //a saved session starts loading its garage right away; with last visit's on screen, quietly
+  const [isLoading, setIsLoading] = useState<boolean>(!!savedSession && !savedGarage);
   const [addBikeOpen, setAddBikeOpen] = useState<boolean>(false);
-  const [account, setAccount] = useState<IAccount>();
+  const [account, setAccount] = useState<IAccount | undefined>(savedGarage?.account);
+  //the account came from the server this visit, so it's safe to ask questions based on it
+  const [accountCurrent, setAccountCurrent] = useState(false);
   //the one-time "news by email?" prompt was answered this visit (hides it right away)
   const [emailPromptDone, setEmailPromptDone] = useState(false);
   //the one-time passkey offer: 'check' after a Google or email-code sign-in, 'show' while it's up
@@ -249,19 +256,27 @@ function App() {
   }, []);
   const [notice, setNotice] = useState<{ severity: 'success' | 'info' | 'error', text: string, retry?: () => void } | null>(null);
 
-  const [setups, setSetups] = useState<IBikeSetup[]>([]);
-  const [shares, setShares] = useState<IShare[]>([]);
+  const [setups, setSetups] = useState<IBikeSetup[]>(savedGarage?.setups ?? []);
+  const [shares, setShares] = useState<IShare[]>(savedGarage?.shares ?? []);
   const [sharedId, setSharedId] = useState<string | null>(initialShareId);
   const [pendingCopy, setPendingCopy] = useState<boolean>(false);
   const [copying, setCopying] = useState<boolean>(false);
   const [copyError, setCopyError] = useState<string>('');
 
+  //the newest request of each kind. An older one can answer last, and would undo what's on screen
+  const newest = useRef({ bikes: 0, account: 0, setups: 0, shares: 0 });
+
   //Pro 2.3: the user's shared links (kept after Pro lapses so they can still be removed)
   const refreshShares = async (): Promise<void> => {
     if (!jwt) return;
+    const request = ++newest.current.shares;
     try {
-      setShares(await listShares(jwt));
+      const list = await listShares(jwt);
+      if (request !== newest.current.shares) return;
+      setShares(list);
+      saveGarage(jwt, { shares: list });
     } catch (err) {
+      if (request !== newest.current.shares) return;
       //keep the list we have: an empty one would look like the links were deleted
       console.warn(err);
       setNotice({ severity: 'error', text: "Couldn't refresh your shared links.", retry: refreshShares });
@@ -309,9 +324,14 @@ function App() {
   //Pro: every saved setup for every bike, loaded once and refreshed after changes
   const refreshSetups = async (): Promise<void> => {
     if (!jwt) return;
+    const request = ++newest.current.setups;
     try {
-      setSetups(await listSetups(jwt));
+      const list = await listSetups(jwt);
+      if (request !== newest.current.setups) return;
+      setSetups(list);
+      saveGarage(jwt, { setups: list });
     } catch (err) {
+      if (request !== newest.current.setups) return;
       //keep the list we have: an empty one would look like the setups were deleted
       console.warn(err);
       setNotice({ severity: 'error', text: "Couldn't refresh your saved setups.", retry: refreshSetups });
@@ -321,13 +341,17 @@ function App() {
   //plan, bike count and limit for the signed-in user
   const refreshAccount = async (): Promise<IAccount | undefined> => {
     if (!jwt) return undefined;
+    const request = ++newest.current.account;
     try {
       const a = await getAccount(jwt);
+      if (request !== newest.current.account) return a;
       setAccount(a);
+      setAccountCurrent(true);
+      saveGarage(jwt, { account: a });
       if (a.plan === 'pro' && a.billingEnabled) refreshSetups();
-      else setSetups([]);
+      else { setSetups([]); saveGarage(jwt, { setups: [] }); }
       if (a.billingEnabled) refreshShares();
-      else setShares([]);
+      else { setShares([]); saveGarage(jwt, { shares: [] }); }
       return a;
     } catch (err: any) {
       console.warn(err);
@@ -420,11 +444,11 @@ function App() {
     if (isAauthenticated && bikes) preloadParts();
   }, [isAauthenticated, bikes]);
 
-  //back online with a signed-in garage that never loaded: try again. Only after being offline: at
-  //startup the sign-in effect below already loads it
+  //back online with a signed-in garage that never loaded, or is still last visit's: try again.
+  //Only after being offline: at startup the sign-in effect below already loads it
   const wasOffline = useRef(false);
   useEffect(() => {
-    if (wasOffline.current && !offline && jwt !== "" && !bikes) getBikes();
+    if (wasOffline.current && !offline && jwt !== "" && (!bikes || fromLastVisit)) getBikes(fromLastVisit);
     wasOffline.current = offline;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [offline]);
@@ -432,8 +456,8 @@ function App() {
   useEffect(() => {
     if(jwt !== "") {
       if (profile) saveSession({ token: jwt, profile });
-      setIsLoading(true);
-      getBikes();
+      if (!fromLastVisit) setIsLoading(true);
+      getBikes(fromLastVisit);
     }
     // load the garage once per new token
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -457,8 +481,12 @@ function App() {
       });
   }
 
-  const getBikes = async () => {
+  //quiet: there's a garage on screen to use meanwhile. No spinner, and it leaves alone one that
+  //something else put up
+  const getBikes = async (quiet = false) => {
     const asked = Date.now();
+    const request = ++newest.current.bikes;
+    const stopLoading = () => { if (!quiet) setIsLoading(false); };
     //also keeps the bike count and limit current after adds and deletes
     const accountLoaded = refreshAccount();
     try {
@@ -466,18 +494,27 @@ function App() {
       //the first time, wait for the account too: Pro adds rows to the cards, and a card that grows
       //under someone's finger swallows the tap. Not for long, though: the garage matters more
       if (!account) await Promise.race([accountLoaded, new Promise((r) => setTimeout(r, ACCOUNT_WAIT_MS))]);
-      setBikes(data.sort((a, b) => a.garage_order - b.garage_order));
+      if (request !== newest.current.bikes) { stopLoading(); return; }
+      const sorted = data.sort((a, b) => a.garage_order - b.garage_order);
+      setBikes(sorted);
       setBikesAsOf(asked);
-      setIsLoading(false);
+      setFromLastVisit(false);
+      saveGarage(jwt, { bikes: sorted }, asked);
+      stopLoading();
     } catch (err) {
       //expired or invalid token: back to the sign-in screen
       if (err instanceof ApiError && err.status === 401) { logout(); return; }
       console.warn(err);
-      setIsLoading(false);
+      stopLoading();
+      if (request !== newest.current.bikes) return;
       setOffline(!navigator.onLine);
       //offline, the banner explains and it loads again when back online; otherwise offer a retry
       if (navigator.onLine) {
-        setNotice({ severity: 'error', text: "Couldn't load your garage.", retry: () => { setIsLoading(true); getBikes(); } });
+        setNotice({
+          severity: 'error',
+          text: quiet ? "Couldn't refresh your garage. These are the settings from your last visit." : "Couldn't load your garage.",
+          retry: () => { if (!quiet) setIsLoading(true); getBikes(quiet); }
+        });
       }
     }
   }
@@ -547,8 +584,13 @@ function App() {
 
   //everything that belongs to one rider, so the next one starts clean
   const clearAccountData = () => {
+    //answers still on their way belong to the last rider
+    newest.current = { bikes: newest.current.bikes + 1, account: newest.current.account + 1, setups: newest.current.setups + 1, shares: newest.current.shares + 1 };
+    clearGarage();
     setBikes(undefined);
+    setFromLastVisit(false);
     setAccount(undefined);
+    setAccountCurrent(false);
     setSetups([]);
     setShares([]);
     setEmailPromptDone(false);
@@ -595,13 +637,13 @@ function App() {
 
   return (
     <ThemeProvider theme={theme}>
-    <AppContext.Provider value={{ loading: isLoading, setLoading: setIsLoading, token: jwt, refreshBikes: getBikes, bikesAsOf, account, refreshAccount, openUpgrade, manageBilling, setups, refreshSetups, shares, refreshShares, sessionExpired }}>
+    <AppContext.Provider value={{ loading: isLoading, setLoading: setIsLoading, token: jwt, refreshBikes: () => getBikes(), bikesAsOf, account, refreshAccount, openUpgrade, manageBilling, setups, refreshSetups, shares, refreshShares, sessionExpired }}>
       <LoadingOverlay visible={isLoading} />
       {!showLanding && <Header isAuth={isAauthenticated} profile={profile} bikeList={bikes} addBikeOpen={addBikeOpen} setAddBikeOpen={setAddBikeOpen} logout={logout}
         onAccountDeleted={() => { logout(); setNotice({ severity: 'success', text: 'Your account has been deleted.' }); }}/>}
       {offline && (
         <Alert severity='info' color='success' sx={{ maxWidth: 600, mx: 'auto', mb: 2, position: 'relative', zIndex: 1 }}>
-          You're offline. Changes can't be saved until you're back online.
+          {fromLastVisit ? "You're offline. These are the settings from your last visit." : "You're offline."} Changes can't be saved until you're back online.
         </Alert>
       )}
       {sharedId ?
@@ -617,7 +659,7 @@ function App() {
               Your last Pro payment didn't go through. Update your card to keep Pro.
             </Alert>
           )}
-          <div className='cardWrapper'>
+          <div className='cardWrapper' aria-busy={fromLastVisit}>
             {bikes.map((e) => {
               return <BikeCard key={e.bike_id} thisBike={ e }/>
             })}
@@ -633,7 +675,7 @@ function App() {
         <NameDialog open={needsName && !nameSkipped} token={jwt} onSaved={nameSaved} onSkip={() => setNameSkipped(true)} />
       </WhenOpened>
       {/* asked once of anyone who has never chosen (new sign-ups), after the name question */}
-      {isAauthenticated && !sharedId && account?.marketingEmails === null && !emailPromptDone && (!needsName || nameSkipped) && (
+      {isAauthenticated && !sharedId && accountCurrent && account?.marketingEmails === null && !emailPromptDone && (!needsName || nameSkipped) && (
         <LazyPart><EmailPrompt onDone={() => setEmailPromptDone(true)} /></LazyPart>
       )}
       {isAauthenticated && passkeyOffer === 'show' && (

@@ -48,6 +48,25 @@ describe('SettingInput', () => {
     expect(onCommit).toHaveBeenCalledWith('front_tire', 22);
   });
 
+  test('a new value from the server shows in a focused field, and leaving does not save the old one', () => {
+    const onCommit = vi.fn();
+    const field = (value: number) => <SettingInput name='front_tire' value={value} onChange={vi.fn()} onCommit={onCommit} />;
+    const { rerender } = render(field(25));
+    const input = screen.getByRole('spinbutton') as HTMLInputElement;
+    fireEvent.focus(input);
+    rerender(field(28));
+    expect(input.value).toBe('28');
+    fireEvent.blur(input);
+    expect(onCommit).toHaveBeenLastCalledWith('front_tire', 28);
+    // once they've typed, theirs wins
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: '30' } });
+    rerender(field(26));
+    expect(input.value).toBe('30');
+    fireEvent.blur(input);
+    expect(onCommit).toHaveBeenLastCalledWith('front_tire', 30);
+  });
+
   test('the down arrow stops at 0', () => {
     const { input } = setup(0);
     fireEvent.blur(input);
